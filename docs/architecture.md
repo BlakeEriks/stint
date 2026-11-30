@@ -102,11 +102,11 @@ Vercel (Next.js + route handlers) and Supabase (Postgres, Auth, Storage).
 - Billing: Stripe's hosted Checkout and Customer Portal, per transaction
   with no fixed fee. Stripe sends the receipts and dunning mail; the webhook
   mirrors each subscription into `subscriptions` (`docs/api.md` §Billing).
-- Mail: Resend's HTTP API (`apps/web/src/lib/mail.ts`), from `runstint.com`
-  (`docs/setup.md` §5), only ever to the user: sign-in, and invoice
-  reminders that Vercel's daily cron (`apps/web/vercel.json`) sends through
-  `/api/v1/cron/reminders`. Invoices are downloaded and sent by the user
-  (`docs/positioning.md`).
+- Mail: Resend, from `runstint.com` (`docs/setup.md` §5), only ever to the
+  user. Supabase sends sign-in mail over Resend's SMTP. Invoice reminders go
+  through Resend's HTTP API (`apps/web/src/lib/mail.ts`), sent by
+  `/api/v1/cron/reminders` on Vercel's daily cron (`apps/web/vercel.json`).
+  Invoices are downloaded and sent by the user (`docs/positioning.md`).
 
 ## Repo layout
 

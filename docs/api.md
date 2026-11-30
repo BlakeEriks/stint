@@ -3,8 +3,8 @@
 Every client (web and the macOS app) uses these endpoints, and an endpoint
 not built yet is marked `(not implemented)`. Auth is a Supabase JWT as
 `Authorization: Bearer <token>`, on every endpoint except `/health`,
-`/auth/code` and the Stripe webhook, which Stripe's signature authenticates
-instead. A connected app's token (one carrying `client_id`, see
+`/auth/code`, the Stripe webhook, which Stripe's signature authenticates
+instead, and [`/cron/reminders`](#reminders), which the cron's secret does. A connected app's token (one carrying `client_id`, see
 [`/api/mcp`](#apimcp)) is `401` everywhere here; it reaches only the MCP
 tools. Request/response shapes are defined in
 `packages/schema/src/`, one file per resource — that is the source of truth, and every
@@ -404,8 +404,20 @@ price). Until `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` and
 | `POST` | `/billing/checkout` | `{ url }` of a Stripe Checkout page for the yearly price, returning to `/settings?checkout={CHECKOUT_SESSION_ID}`. `409 ALREADY_SUBSCRIBED` if paid. |
 | `POST` | `/billing/portal` | `{ url }` of the Stripe Customer Portal (cancel, resume, card, receipts). `409 NOT_SUBSCRIBED` with no Stripe customer. |
 | `POST` | `/billing/sync` | `{ sessionId }` → the caller's `Billing`, after storing what Stripe says about that Checkout session now. `404 CHECKOUT_NOT_FOUND` for an unknown session or another user's. |
-| `GET` | `/cron/reminders` | **No session**: Vercel's cron calls it daily with `Authorization: Bearer $CRON_SECRET`; `401` without it, or while it is unset. Emails each account with `invoiceReminders` on about its `due` and `overdue` inbox items that appeared in the last 3 days, once each, at most 50 in 24 hours. Returns `{ sent }`. |
 | `POST` | `/billing/webhook` | **No session**: called by Stripe and authenticated by the `stripe-signature` header against the raw body (`400` if missing or invalid). Each subscription event re-reads the customer from Stripe and stores that, so a duplicate or late event changes nothing. `500` on a failed sync, so Stripe retries. |
+
+## Reminders
+
+`GET /cron/reminders` takes **no session**: Vercel's cron calls it daily with
+`Authorization: Bearer $CRON_SECRET`, and it answers `401` without it, or
+while it is unset. It emails each account with `invoiceReminders` on about
+its `due` and `overdue` inbox items that appeared in the last 3 days, once
+each, and at most 50 in 24 hours; the rest wait for the next run. It returns
+`{ sent }`.
+
+A send the mail service refuses, or one with no service set, makes the run
+answer `500` once the other reminders have gone. That reminder is tried
+again on the next run.
 
 ## Payment details
 
