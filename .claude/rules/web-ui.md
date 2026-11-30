@@ -60,7 +60,7 @@ color fact is text on the accent (`--text-on-accent`, `tokens:validate`).
 
 - **Green is the one hue, and the step says the tense.** `timer-running`
   marks what is live, and `accent-default` the action a screen exists to
-  complete — one hex in dark, a rung apart in light, where paper gives the
+  complete, or an inbox card's prompt to bill — one hex in dark, a rung apart in light, where paper gives the
   timer no glow to tell it from the button. `success`, a ramp step off the
   timer, reports what has already happened: paid, saved. Test any green by
   asking whether a user could say in one phrase what it means there.
@@ -139,8 +139,7 @@ invoice, the calendar): it drops the measure and takes the column's width.
 The card keeps its size, so the frame never jolts between screens. The page
 title is the frame's: `Page`'s `title` and `actions` draw `TitleBar`, fixed
 above the scroller at `xl`, pinned from `sm`, scrolling with the page on a
-phone, `type-title`, once. Clients, Invoices and Settings are on it, and
-`under` holds a row the list is narrowed by, as Invoices' filters.
+phone, `type-title`, once. Clients, Invoices and Settings are on it.
 `DetailPage` (an invoice, New invoice, Import) and the error screen keep
 their own heading.
 
@@ -161,7 +160,7 @@ a different order, and the ones that drifted were rebuilt:
 | Need | Use |
 |---|---|
 | The content column | `Page`, `DetailPage` |
-| A list's loading, failure and empty states | `Panel` + `Listing` |
+| A list's loading, failure and empty states | `Listing` |
 | A titled region with its own save state | `Section` + `useAutosave` + `SaveIndicator` |
 | A labeled control | `Field`, `Input`, `inputClass`, `textareaClass`; on a signed-out page, `elevatedInputClass` |
 | What a form still lacks, shown on Save | `useMissing()` (`lib/client/use-missing.ts`) into `Field`'s `error` |
@@ -189,10 +188,12 @@ anticipation of one.
   at its `Field` and focuses the first (`useMissing()`); the form sets
   `noValidate`, since the browser's bubble never reaches a phone. Save is
   disabled only while its save is pending.
-- **A list filter lives in the URL** (`FilterTabs`), so the view is linkable
-  and Back returns to it. A component reading `useSearchParams` needs a
-  `Suspense` boundary in its `page.tsx`, or `next build` fails while
-  `next dev` passes.
+- **A render that reads the request or the clock sits behind `Suspense`**,
+  or `next build` fails while `next dev` passes: Cache Components
+  (`next.config.ts`) prerenders every page. That is awaiting `params` or
+  `searchParams`, `useSearchParams`, and `usePathname`. A render the
+  prerender reaches, before any query answers, reads the clock through
+  `useNow()`; one behind a query gate may call `appNow()`.
 - **User-visible text follows `docs/voice.md`.**
 - **Every action carries a visible label.** Five exceptions, each named for
   a screen reader: a destructive first step, a dense repeating row, a phone
