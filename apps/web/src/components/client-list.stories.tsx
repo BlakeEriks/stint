@@ -549,10 +549,13 @@ export const BilledElsewhereCleared: Story = {
 
 /** A count that fails says so, and pressing again with the same date asks
     the server again. */
+let countFailed = false;
 export const BilledElsewhereCountFails: Story = {
   ...desktop,
+  beforeEach: () => {
+    countFailed = false;
+  },
   parameters: (() => {
-    let failed = false;
     const none = { entries: 0, seconds: 0 };
     return {
       msw: {
@@ -566,8 +569,8 @@ export const BilledElsewhereCountFails: Story = {
                   marks: none,
                   unmarks: none,
                 });
-              if (!failed) {
-                failed = true;
+              if (!countFailed) {
+                countFailed = true;
                 return fail('INTERNAL');
               }
               return ok(BilledElsewhere, {

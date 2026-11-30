@@ -31,10 +31,9 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
  * Leaves the client's finished entries on no invoice marked exactly when
  * they start on or before `through`, so one date both marks and undoes.
  * Which entries change is `billedElsewhere`'s answer, the one `GET` counts,
- * written by id. Each update is idempotent and guarded by the flag it
- * flips and `invoice_id is null`, so an entry invoiced since the read is
- * left alone and a request that fails partway is finished by pressing
- * again. Answers `GET`'s shape, read after the write.
+ * written by id. Each update is idempotent, so an entry invoiced since the
+ * read is left alone and a request that fails partway is finished by
+ * pressing again. Answers `GET`'s shape, read after the write.
  */
 export const PUT = handle(async (req: Request, ctx: Ctx) => {
   const { db } = await requireSession(req);
@@ -91,7 +90,6 @@ async function clientScope(db: SupabaseClient, clientId: string, tz: string) {
 }
 type Scope = Awaited<ReturnType<typeof clientScope>>;
 
-/** The client's entries on no invoice. */
 async function unbilled(scope: Scope) {
   const rows = await selectAll<EntryRow>(() =>
     scope.db
