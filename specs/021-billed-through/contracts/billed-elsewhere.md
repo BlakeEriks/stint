@@ -8,5 +8,5 @@ would change, an absent `through` meaning cleared.
 `PUT ?tz=<IANA>`, body `{ through: YYYY-MM-DD | null }`: `200` in `GET`'s
 shape, read after the write, its counts zero.
 
-`404 CLIENT_NOT_FOUND`: not the caller's client. `422 VALIDATION_FAILED`:
+`404 ENTRY_NOT_FOUND` ("Client not found", as `GET /clients/:id` answers): not the caller's client. `422 VALIDATION_FAILED`:
 a date that is not `YYYY-MM-DD`, or a bad zone.
