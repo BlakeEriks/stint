@@ -54,7 +54,7 @@ written.
 | `GET` | `/entries` | `?from&to&projectId&clientId&limit` (1–500, default 200), newest first. **`projectId=none`** returns entries with no project, the ones the inbox surfaces. A running entry's `durationSeconds` is its length at the response, not null; `endedAt: null` is what marks it running. |
 | `GET` | `/entries/:id` | |
 | `POST` | `/entries` | Manual entry. `id` is client-supplied (UUIDv7) so a retry is idempotent. Always complete — `endedAt` required, and `422 VALIDATION_FAILED` if it is at or before `startedAt`. **`isBillable` omitted takes the project's billable default**, and is billable with no project. |
-| `PATCH` | `/entries/:id` | **`409 ENTRY_LOCKED`** for a change to an entry billed on a non-draft invoice, except its `taskName`, and **`409 ENTRY_ALREADY_INVOICED`** for `invoicedElsewhere: true` on an entry on an invoice (`409 TIMER_ALREADY_RUNNING` on a running one). Returns `409 TIMER_ALREADY_RUNNING` if clearing `endedAt` would reopen this entry while another timer runs, and `422 VALIDATION_FAILED` if the patch would leave `endedAt` at or before `startedAt`. A `startedAt` outside the period of the draft holding the entry lets go of it ([`draft_id`](data-model.md#time_entries)). `?include` returns `{ entry, included }` instead of the entry ([Including what a write changed](#including-what-a-write-changed)). |
+| `PATCH` | `/entries/:id` | **`409 ENTRY_LOCKED`** for a change to an entry billed on a non-draft invoice, except its `taskName`,. Returns `409 TIMER_ALREADY_RUNNING` if clearing `endedAt` would reopen this entry while another timer runs, and `422 VALIDATION_FAILED` if the patch would leave `endedAt` at or before `startedAt`. A `startedAt` outside the period of the draft holding the entry lets go of it ([`draft_id`](data-model.md#time_entries)). `?include` returns `{ entry, included }` instead of the entry ([Including what a write changed](#including-what-a-write-changed)). |
 | `DELETE` | `/entries/:id` | Same lock applies. |
 | `POST` | `/entries/task-names/rename` | `{ from, to, projectId? }`; `422 VALIDATION_FAILED` if either name is blank. Renames every entry named `from`, matched **case-insensitively**, billed entries included, since the lock spares `taskName`. Returns `{ renamed }`, the count changed. An entry already named exactly `to` is not counted, so a retry returns `0`. **`projectId` filters here**, unlike on `GET /entries/task-names`, where it ranks. Backed by the `rename_task_name` SQL function. |
 
@@ -231,6 +231,15 @@ invoices reference these rows. `DELETE` returns `204`.
 | `includeArchived=true` | clients, projects, payment-profiles | Return archived rows too. Without it they are hidden, and so is a project whose client is archived. |
 | `withScale=true` | clients | Adds `projectCount` and `unbilledAmount` per client. `unbilledAmount` counts a running timer's session so far, as `/stats`' `unbilled` does. |
 | `clientId=` | projects | Only that client's projects. |
+
+**A client's work billed before Stint** is marked through a date, a local
+day in the billing zone (`?tz` is the device's, used when the account sets
+none):
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/clients/:id/billed-elsewhere` | `?tz&through`. Writes nothing. `{ through, marks, unmarks }`: `through`, the day the client's last marked entry on no invoice starts on, else `null`, so an import's cutoff reads here too; `marks` and `unmarks`, `{ entries, seconds }`, what a `PUT` with the query's `through` would change, none meaning cleared. |
+| `PUT` | `/clients/:id/billed-elsewhere` | `?tz`, body `{ through: YYYY-MM-DD \| null }`. Leaves the client's finished entries on no invoice marked [billed elsewhere](data-model.md#work-invoiced-elsewhere) exactly when they start on or before `through`, so an earlier date or `null` unmarks the rest. Entries on an invoice and a running one are never touched; an entry tracked later before the date stays unmarked until the next `PUT`. Answers `GET`'s shape after the write. `404 ENTRY_NOT_FOUND` for another user's client. |
 
 **`archived` is a PATCH field, and it is the only way back.** `archived: true`
 sets `archivedAt`; `archived: false` clears it. Un-archiving exists and has no
@@ -505,7 +514,7 @@ the fence covers what it guards against.
 | `ENTRY_LOCKED` | 409 | Billed on a non-draft invoice. |
 | `EXPENSE_LOCKED` | 409 | An expense billed on a non-draft invoice. |
 | `EXPENSE_ALREADY_INVOICED` | 409 | The database's refusal when another invoice took an expense. Marking a draft sent answers it as `ENTRY_ALREADY_INVOICED`. |
-| `ENTRY_ALREADY_INVOICED` | 409 | Marking a draft sent: another invoice billed an entry or expense in its period, or an entry was marked billed elsewhere, at the same moment. Open the draft again. Or a mark named an entry already on an invoice. |
+| `ENTRY_ALREADY_INVOICED` | 409 | Marking a draft sent: another invoice billed an entry or expense in its period, or an entry was marked billed elsewhere, at the same moment. Open the draft again. |
 | `INVOICE_STATUS_CHANGED` | 409 | Another request changed the invoice's status first. Read it again. |
 | `ENTRY_NOT_FOUND` | 404 | |
 | `NO_RATE_CONFIGURED` | 400 | No rate at any level for a billable entry. |

@@ -450,6 +450,99 @@ export const ClientScheduleWeekly: Story = {
   },
 };
 
+/** Work billed before Stint: a date marks the client's unbilled entries
+    through it, confirmed with their count and hours. The field then reads
+    the last day marked, and pressing again finds nothing to change. */
+export const BilledElsewhereThrough: Story = {
+  ...desktop,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await editNorthwind(page);
+    const field = () => dialog.getByLabelText('Billed elsewhere through');
+    await expect(field()).toHaveValue('');
+    await userEvent.type(field(), '2026-09-10');
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Mark entries billed' }),
+    );
+    let confirm = within(
+      await page.findByRole('dialog', {
+        name: 'Billed elsewhere through Sep 10, 2026?',
+      }),
+    );
+    await expect(
+      confirm.getByText(
+        /^\d+ entr(y|ies) \(.+\) on or before Sep 10, 2026 leave unbilled/,
+      ),
+    ).toBeVisible();
+    await userEvent.click(
+      confirm.getByRole('button', { name: 'Update entries' }),
+    );
+    await waitFor(() =>
+      expect(
+        page.queryByRole('dialog', { name: /^Billed elsewhere/ }),
+      ).toBeNull(),
+    );
+    await waitFor(() => expect(field()).not.toHaveValue(''));
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Mark entries billed' }),
+    );
+    confirm = within(
+      await page.findByRole('dialog', { name: /^Billed elsewhere through/ }),
+    );
+    await expect(
+      confirm.getByText('No unbilled entries change.'),
+    ).toBeVisible();
+    await expect(
+      confirm.getByRole('button', { name: 'Update entries' }),
+    ).toBeDisabled();
+  },
+};
+
+/** A mistaken mark is undone by clearing the date: every marked entry
+    goes back to unbilled. */
+export const BilledElsewhereCleared: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    const northwind = new Set(
+      db.projects.filter((p) => p.clientId === ids.northwind).map((p) => p.id),
+    );
+    for (const e of db.entries)
+      if (
+        e.projectId &&
+        northwind.has(e.projectId) &&
+        !e.invoiceId &&
+        e.endedAt &&
+        e.startedAt < '2026-09-10'
+      )
+        e.invoicedElsewhere = true;
+  }),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await editNorthwind(page);
+    const field = dialog.getByLabelText('Billed elsewhere through');
+    await waitFor(() => expect(field).not.toHaveValue(''));
+    await userEvent.clear(field);
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Unmark entries' }),
+    );
+    const confirm = within(
+      await page.findByRole('dialog', {
+        name: 'Unmark every entry billed elsewhere?',
+      }),
+    );
+    await expect(
+      confirm.getByText(/^\d+ entr(y|ies) \(.+\) go back to unbilled\.$/),
+    ).toBeVisible();
+    await userEvent.click(
+      confirm.getByRole('button', { name: 'Update entries' }),
+    );
+    await waitFor(() =>
+      expect(page.queryByRole('dialog', { name: /^Unmark/ })).toBeNull(),
+    );
+    await expect(field).toHaveValue('');
+  },
+};
+
 /** Saving with fields the server would refuse marks each at its field, with
     the cursor in the first, and saves nothing. */
 export const ClientFieldsMissing: Story = {

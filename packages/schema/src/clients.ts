@@ -7,6 +7,7 @@ import {
   iso,
   money,
   termsDays,
+  timeZoneStrict,
   uuid,
 } from './primitives.ts';
 
@@ -95,6 +96,31 @@ export const ListProjectsQuery = z.object({
   includeArchived: boolParam,
 });
 
+// ── billed elsewhere ───────────────────────────────────────────────
+/** A client's work through `through`, a local day in the billing zone, was
+ *  billed outside Stint. `tz` is the device's, used when the account sets
+ *  none; strict, since the day decides which entries an invoice may take. */
+export const BilledElsewhereQuery = z.object({
+  tz: timeZoneStrict,
+  /** What a `PUT` with this date would change; absent, a clear's. */
+  through: z.iso.date().optional(),
+});
+export const SetBilledElsewhere = z.object({
+  /** Null unmarks every entry. */
+  through: z.iso.date().nullable(),
+});
+const Changed = z.object({
+  entries: z.number().int().nonnegative(),
+  seconds: z.number().int().nonnegative(),
+});
+export const BilledElsewhere = z.object({
+  /** The last day a marked entry of the client's starts on, or null. */
+  through: z.iso.date().nullable(),
+  marks: Changed,
+  unmarks: Changed,
+});
+
 export type Client = z.infer<typeof Client>;
 export type Project = z.infer<typeof Project>;
 export type ClientWithScale = z.infer<typeof ClientWithScale>;
+export type BilledElsewhere = z.infer<typeof BilledElsewhere>;

@@ -100,6 +100,7 @@ export type ConnectedApp = Res<schema.ConnectedApp>;
 export type InvoicePreview = Res<schema.InvoicePreview>;
 export type Invoice = Res<schema.Invoice>;
 export type Expense = Res<schema.Expense>;
+export type BilledElsewhere = Res<schema.BilledElsewhere>;
 export type ManualLine = schema.ManualLine;
 
 export type CalendarDay = Res<Omit<schema.CalendarDay, 'entries'>> & {
@@ -225,7 +226,6 @@ export const api = {
         | 'endedAt'
         | 'isBillable'
         | 'durationOk'
-        | 'invoicedElsewhere'
       >
     >,
   ) => request<TimeEntry>('PATCH', `/entries/${id}`, body),
@@ -300,6 +300,20 @@ export const api = {
 
   updateClient: (id: string, body: Partial<ClientInput>) =>
     request<Client>('PATCH', `/clients/${id}`, body),
+
+  /** What setting `through` would mark and unmark; null, clearing it. */
+  billedElsewhere: (id: string, through: string | null) =>
+    request<BilledElsewhere>(
+      'GET',
+      `/clients/${id}/billed-elsewhere?${zone()}${through ? `&through=${through}` : ''}`,
+    ),
+
+  setBilledElsewhere: (id: string, through: string | null) =>
+    request<BilledElsewhere>(
+      'PUT',
+      `/clients/${id}/billed-elsewhere?${zone()}`,
+      { through },
+    ),
 
   /** Archival, not deletion — invoices reference clients. */
   archiveClient: (id: string) => request<void>('DELETE', `/clients/${id}`),

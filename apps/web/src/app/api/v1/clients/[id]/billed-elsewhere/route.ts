@@ -1,0 +1,103 @@
+import { NextResponse } from 'next/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  billedElsewhere,
+  billedThroughEnd,
+  billingZone,
+  countEntries,
+} from '@stint/core';
+import { BilledElsewhereQuery, SetBilledElsewhere } from '@stint/schema';
+import { requireSession } from '@/lib/auth';
+import { ApiError, handle } from '@/lib/errors';
+import { parseBody, parseQuery } from '@/lib/validate';
+import { clientProjectIds, loadSettings } from '@/lib/drafts';
+import { selectAll } from '@/lib/select-all';
+import { ENTRY_COLUMNS, toEntry, type EntryRow } from '@/lib/rows';
+
+type Ctx = { params: Promise<{ id: string }> };
+
+/**
+ * GET /api/v1/clients/:id/billed-elsewhere
+ *
+ * Writes nothing: the date the client reads as billed through, and what
+ * `PUT` with `?through` would mark and unmark, for the confirmation that
+ * counts them.
+ */
+export const GET = handle(async (req: Request, ctx: Ctx) => {
+  const { db } = await requireSession(req);
+  const { tz, through } = parseQuery(req, BilledElsewhereQuery);
+  const scope = await clientScope(db, (await ctx.params).id, tz);
+  return NextResponse.json(await read(scope, through ?? null));
+});
+
+/**
+ * PUT /api/v1/clients/:id/billed-elsewhere
+ *
+ * Leaves the client's finished entries on no invoice marked exactly when
+ * they start on or before `through`, so one date both marks and undoes.
+ * Two updates, not one transaction: each is idempotent, so a request that
+ * fails between them is finished by pressing again. Answers `GET`'s shape,
+ * read after the write, so its counts are zero.
+ */
+export const PUT = handle(async (req: Request, ctx: Ctx) => {
+  const { db } = await requireSession(req);
+  const { tz } = parseQuery(req, BilledElsewhereQuery);
+  const { through } = await parseBody(req, SetBilledElsewhere);
+  const scope = await clientScope(db, (await ctx.params).id, tz);
+  const end = billedThroughEnd(through, scope.zone)?.toISOString();
+  const entries = (invoicedElsewhere: boolean) =>
+    db
+      .from('time_entries')
+      .update({ invoiced_elsewhere: invoicedElsewhere })
+      .in('project_id', scope.projectIds)
+      .is('invoice_id', null)
+      .eq('invoiced_elsewhere', !invoicedElsewhere);
+
+  if (end) {
+    const { error } = await entries(true)
+      .not('ended_at', 'is', null)
+      .lt('started_at', end);
+    if (error) throw error;
+  }
+  const unmark = entries(false);
+  const { error } = await (end ? unmark.gte('started_at', end) : unmark);
+  if (error) throw error;
+
+  return NextResponse.json(await read(scope, through));
+});
+
+/** The client's projects, which its entries are read by, and the zone its
+ *  days are in. A client that isn't the caller's is a 404. */
+async function clientScope(db: SupabaseClient, clientId: string, tz: string) {
+  const { data, error } = await db
+    .from('clients')
+    .select('id')
+    .eq('id', clientId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new ApiError('ENTRY_NOT_FOUND', 'Client not found');
+  const [projectIds, settings] = await Promise.all([
+    clientProjectIds(db, clientId),
+    loadSettings(db),
+  ]);
+  return { db, projectIds, zone: billingZone(settings, tz) };
+}
+type Scope = Awaited<ReturnType<typeof clientScope>>;
+
+/** The client's entries on no invoice, as `PUT`'s filters read them,
+ *  against `through`. */
+async function read(scope: Scope, through: string | null) {
+  const rows = await selectAll<EntryRow>(() =>
+    scope.db
+      .from('time_entries')
+      .select(ENTRY_COLUMNS)
+      .in('project_id', scope.projectIds)
+      .is('invoice_id', null),
+  );
+  const { marks, unmarks, ...now } = billedElsewhere(
+    rows.map(toEntry),
+    through,
+    scope.zone,
+  );
+  return { ...now, marks: countEntries(marks), unmarks: countEntries(unmarks) };
+}

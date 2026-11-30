@@ -165,3 +165,49 @@ export function billableExpenses(
       amount: r.amount,
     }));
 }
+
+/** The instant a "billed elsewhere through" date ends: the start of the
+    next local day, or null for no date. */
+export function billedThroughEnd(through: string | null, tz: string) {
+  return through ? startOfLocalDate(addDays(through, 1), tz) : null;
+}
+
+interface ElsewhereEntry {
+  startedAt: string;
+  endedAt: string | null;
+  durationSeconds: number | null;
+  invoicedElsewhere: boolean;
+}
+
+/**
+ * A client's entries on no invoice, against a "billed elsewhere through"
+ * date: those setting it marks (unmarked, stopped, starting on or before
+ * it), those it unmarks (marked, after it, or every one with no date), and
+ * the date it reads as now, the day the last marked one starts on.
+ */
+export function billedElsewhere<E extends ElsewhereEntry>(
+  entries: readonly E[],
+  through: string | null,
+  tz: string,
+) {
+  const end = billedThroughEnd(through, tz)?.getTime() ?? null;
+  const at = (e: E) => new Date(e.startedAt).getTime();
+  const before = (e: E) => end !== null && at(e) < end;
+  const marked = entries.filter((e) => e.invoicedElsewhere);
+  const last = marked.reduce((m, e) => Math.max(m, at(e)), 0);
+  return {
+    through: marked.length ? localDateKey(new Date(last), tz) : null,
+    marks: entries.filter(
+      (e) => !e.invoicedElsewhere && e.endedAt !== null && before(e),
+    ),
+    unmarks: marked.filter((e) => !before(e)),
+  };
+}
+
+/** How many entries, and their seconds, as a confirmation counts them. */
+export function countEntries(entries: readonly ElsewhereEntry[]) {
+  return {
+    entries: entries.length,
+    seconds: entries.reduce((sum, e) => sum + (e.durationSeconds ?? 0), 0),
+  };
+}
