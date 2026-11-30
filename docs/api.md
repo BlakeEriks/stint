@@ -412,8 +412,8 @@ price). Until `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` and
 `Authorization: Bearer $CRON_SECRET`, and it answers `401` without it, or
 while it is unset. It emails each account with `invoiceReminders` on about
 its `due` and `overdue` inbox items that appeared in the last 3 days, once
-each, and at most 50 in 24 hours; the rest wait for the next run. It returns
-`{ sent }`.
+each. All accounts together get at most 50 in 24 hours; the rest wait for
+the next run. It returns `{ sent }`.
 
 A send the mail service refuses, or one with no service set, makes the run
 answer `500` once the other reminders have gone. That reminder is tried

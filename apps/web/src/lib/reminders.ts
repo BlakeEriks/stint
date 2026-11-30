@@ -13,7 +13,8 @@ import { reminderEmail } from '@/lib/reminder-email';
 /**
  * Emails every account with reminders on about its fresh `due` and
  * `overdue` inbox items, each once, and answers how many went. Stops at
- * `REMINDERS_PER_DAY` in 24 hours; what is left goes on the next run. A
+ * `REMINDERS_PER_DAY` in 24 hours across all accounts; what is left goes
+ * on the next run. A
  * refused send is given back for the next run and the rest still go; the
  * run then throws with every refusal.
  */
