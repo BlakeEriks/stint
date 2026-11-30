@@ -6,7 +6,6 @@ import { useScrollerFocus } from '@/lib/client/use-scroller-focus';
 import { useTodayEntries } from '@/lib/client/use-today-entries';
 import { timeZone as tz } from '@/lib/client/use-timer';
 import { Money } from './money';
-import { Listing } from './page';
 import { FigGroup, FigLabel, PairLine, RegionHead, Pip } from './home-shell';
 
 /**
@@ -17,35 +16,28 @@ import { FigGroup, FigLabel, PairLine, RegionHead, Pip } from './home-shell';
  */
 export function Today({ stats }: { stats: Stats }) {
   const colors = useProjectColors();
-  const entries = useTodayEntries();
+  /* `HomeCards` waits on this query before Today mounts, so the empty
+     default never paints. */
+  const { data: entries = [], day } = useTodayEntries();
 
   return (
     <div className="flex flex-col">
-      <RegionHead>Today · {entries.day && dayLabel(entries.day)}</RegionHead>
-
-      <Listing query={entries} tight>
-        {(data) => (
-          <>
-            <FigGroup tier="major" className="mt-4">
-              <FigLabel>Earned</FigLabel>
-              <PairLine>
-                <Money
-                  figure="today-earned"
-                  amount={stats.earnedToday}
-                  currency={stats.currency}
-                  className="type-figure text-strong"
-                />
-                <span className="type-duration text-subtle">
-                  {formatCompact(
-                    data.reduce((sum, e) => sum + secondsOf(e), 0),
-                  )}
-                </span>
-              </PairLine>
-            </FigGroup>
-            <Tasks tasks={groupByTask(data)} colors={colors} />
-          </>
-        )}
-      </Listing>
+      <RegionHead>Today · {day && dayLabel(day)}</RegionHead>
+      <FigGroup tier="major" className="mt-4">
+        <FigLabel>Earned</FigLabel>
+        <PairLine>
+          <Money
+            figure="today-earned"
+            amount={stats.earnedToday}
+            currency={stats.currency}
+            className="type-figure text-strong"
+          />
+          <span className="type-duration text-subtle">
+            {formatCompact(entries.reduce((sum, e) => sum + secondsOf(e), 0))}
+          </span>
+        </PairLine>
+      </FigGroup>
+      <Tasks tasks={groupByTask(entries)} colors={colors} />
     </div>
   );
 }
