@@ -17,6 +17,33 @@ turns them all off. Positioning's "The app sends no mail" becomes "Stint
 never emails your client." The smaller version of #434: no auto-drafting,
 no digest, no repeats.
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: Which time zone defines "the period ended"? → A: The account's billing time zone, the one its invoices and the inbox's `due` row already read periods in; UTC when it isn't set, as the backfills do. Overdue is read in the same zone. (decided autonomously)
+- Q: How does a repeated or retried run never send twice? → A: Each reminder is recorded before it is sent, keyed by account, kind and item, and a record that already exists is skipped. A failed send removes its record so the next run tries again. A crash between the two loses that one reminder rather than ever sending it twice. (decided autonomously)
+- Q: What runs the daily job? → A: Vercel's cron, once a day, which Hobby includes and Pro keeps. It runs on production only, so a preview never emails. GitHub Actions would need the secret in two places and calls in from outside. (decided autonomously)
+- Q: How do reminders stay under Resend's 100 a day? → A: At most 50 in any 24 hours, counted from the sent records; the rest wait for the next run. Sign-in keeps the other 50. (decided autonomously)
+- Q: Which items count as "appearing"? → A: Those that appeared within the last 3 days: a period that ended at most 3 days ago, an invoice at most 3 days past the inbox's 7-day grace. That covers a missed run or two, and keeps the day this ships, or the day reminders are turned back on, from mailing a backlog the inbox already shows. (decided autonomously)
+- Q: Which address? → A: The sign-in address, the one the account holder reads; never the business email printed on invoices, nor a client's. (decided autonomously)
+- Q: Where does the link go? → A: The inbox, on Home, as the issue says, plus Settings for the off switch. (decided autonomously)
+
+## Design
+
+No design review: the one screen change is a checkbox in Settings'
+existing Inbox section, and the email follows the sign-in email's layout.
+There is no choice of layout or hierarchy to see first. (decided
+autonomously)
+
+- **Settings, Inbox**: a checkbox, "Email me when an invoice is due or
+  overdue", saved like the section's other fields.
+- **The due email**: subject "Acme: November is ready to invoice"; the
+  amount and period; an Open inbox button; a footer with the limits and
+  the Settings link.
+- **The overdue email**: subject "INV-0042 to Acme is 8 days late"; the
+  amount and due date; the same button and footer.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Hear that a period is ready to invoice (Priority: P1)
