@@ -265,8 +265,7 @@ export const DraftDueSinceDownload: Story = {
 };
 
 /** Not yet due: its due and sent dates, then Void, Download PDF and Mark
-    paid. An issued invoice is the invoice, not a preview of it. The pip is
-    the client's color. */
+    paid. An issued invoice is the invoice, not a preview of it. */
 export const Sent: Story = {
   ...desktop,
   args: { id: invoice(14) },

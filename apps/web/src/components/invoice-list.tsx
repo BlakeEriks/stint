@@ -5,6 +5,7 @@ import { usePrefetchInvoices } from '@/lib/client/prefetch-invoices';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useMarkPaid } from '@/lib/client/use-mark-paid';
+import { useClientsQuery } from '@/lib/client/use-project-colors';
 import { Button } from '@/components/ui/button';
 import { formatCurrency } from '@stint/core';
 import { StatusBadge, shortDate } from './invoice-bits';
@@ -43,10 +44,7 @@ export function InvoiceList() {
     select: (r) => r.invoices,
   });
   usePrefetchInvoices(query.data);
-  const clientQuery = useQuery({
-    queryKey: keys.clients({ archived: true }),
-    queryFn: () => api.clients({ includeArchived: true }),
-  });
+  const clientQuery = useClientsQuery();
   const clientData = clientQuery.data;
 
   const all = query.data ?? [];

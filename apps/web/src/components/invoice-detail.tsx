@@ -39,6 +39,7 @@ import {
   localDateKey,
 } from '@stint/core';
 import { timeZone as tz } from '@/lib/client/use-timer';
+import { useClients, useClientsQuery } from '@/lib/client/use-project-colors';
 import {
   api,
   ApiError,
@@ -77,26 +78,21 @@ export function InvoiceDetail({ id }: { id: string }) {
     queryFn: () => api.invoice(id),
     placeholderData: () => fromList(qc, id),
   });
-  // The invoice list's query, so opening from it draws the pip at once.
-  const clients = useQuery({
-    queryKey: keys.clients({ archived: true }),
-    queryFn: () => api.clients({ includeArchived: true }),
-  });
+  const clientsQuery = useClientsQuery();
+  const clients = useClients();
   const actions = useInvoiceActions(id);
 
   return (
     <DetailPage back="/invoices" label="Invoices" fills>
       <Listing
         query={query}
-        also={[clients]}
+        also={[clientsQuery]}
         missing="That invoice no longer exists."
       >
         {(data) => (
           <Loaded
             data={data}
-            clientColor={
-              clients.data?.clients.find((c) => c.id === data.clientId)?.color
-            }
+            clientColor={clients.get(data.clientId)?.color}
             actions={actions}
           />
         )}
