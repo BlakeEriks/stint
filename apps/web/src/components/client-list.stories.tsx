@@ -16,6 +16,7 @@ import {
   phone,
   screen,
   stalled,
+  stalledWhen,
 } from '@/mocks/screen';
 import { ClientList } from './client-list';
 
@@ -503,23 +504,38 @@ export const BilledElsewhereThrough: Story = {
 };
 
 /** A mistaken mark is undone by clearing the date: every marked entry
-    goes back to unbilled. */
+    goes back to unbilled. The write's own answer clears the field: the
+    reads without a date are the field's, the count's, then the refetch
+    after the write, which never answers, so a stale date can't flash back. */
+let currentReads = 0;
 export const BilledElsewhereCleared: Story = {
   ...desktop,
-  parameters: account((db) => {
-    const northwind = new Set(
-      db.projects.filter((p) => p.clientId === ids.northwind).map((p) => p.id),
-    );
-    for (const e of db.entries)
-      if (
-        e.projectId &&
-        northwind.has(e.projectId) &&
-        !e.invoiceId &&
-        e.endedAt &&
-        e.startedAt < '2026-09-10'
-      )
-        e.invoicedElsewhere = true;
-  }),
+  beforeEach: () => {
+    currentReads = 0;
+  },
+  parameters: {
+    ...stalledWhen(
+      'billedElsewhere',
+      ({ request }) =>
+        !new URL(request.url).searchParams.has('through') && ++currentReads > 2,
+    ),
+    ...account((db) => {
+      const northwind = new Set(
+        db.projects
+          .filter((p) => p.clientId === ids.northwind)
+          .map((p) => p.id),
+      );
+      for (const e of db.entries)
+        if (
+          e.projectId &&
+          northwind.has(e.projectId) &&
+          !e.invoiceId &&
+          e.endedAt &&
+          e.startedAt < '2026-09-10'
+        )
+          e.invoicedElsewhere = true;
+    }),
+  },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     const dialog = await editNorthwind(page);

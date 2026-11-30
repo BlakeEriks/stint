@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   invalidateEntryData,
   keys,
@@ -137,9 +137,12 @@ function describe(change: BilledElsewhere, through: string | null) {
 /**
  * Pending: the server decides which entries change, and the confirm stays
  * open to say what it refused. A mark moves Unbilled, the calendar and any
- * draft that held a marked entry, so those refetch.
+ * draft that held a marked entry, so those refetch. The answer is the
+ * client's date read after the write, cached before the typed date lets go
+ * so the field never shows the old one meanwhile.
  */
 function useSaveBilledElsewhere(clientId: string, onSaved: () => void) {
+  const queryClient = useQueryClient();
   return useOptimisticMutation({
     queryKey: () => keys.billedElsewhere(clientId),
     inline: true,
@@ -147,11 +150,13 @@ function useSaveBilledElsewhere(clientId: string, onSaved: () => void) {
       api.setBilledElsewhere(clientId, through),
     invalidate: (qc) =>
       Promise.all([
-        qc.invalidateQueries({ queryKey: keys.billedElsewhere(clientId) }),
         qc.invalidateQueries({ queryKey: keys.invoices() }),
         qc.invalidateQueries({ queryKey: keys.invoicePreview() }),
         invalidateEntryData(qc),
       ]),
-    onSuccess: onSaved,
+    onSuccess: (answer) => {
+      queryClient.setQueryData(keys.billedElsewhere(clientId), answer);
+      onSaved();
+    },
   });
 }
