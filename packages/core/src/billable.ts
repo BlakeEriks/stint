@@ -168,7 +168,7 @@ export function billableExpenses(
 
 /** The instant a "billed elsewhere through" date ends: the start of the
     next local day, or null for no date. */
-export function billedThroughEnd(through: string | null, tz: string) {
+function billedThroughEnd(through: string | null, tz: string) {
   return through ? startOfLocalDate(addDays(through, 1), tz) : null;
 }
 

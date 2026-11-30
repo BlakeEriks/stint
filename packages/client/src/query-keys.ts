@@ -31,12 +31,10 @@ export const keys = {
     opts ? (['task-names', opts] as const) : (['task-names'] as const),
   /** The date a client reads as billed elsewhere through; with `asked`,
       what setting it to that date would change. */
-  billedElsewhere: (clientId?: string, asked?: { through: string | null }) =>
+  billedElsewhere: (clientId: string, asked?: { through: string | null }) =>
     asked
       ? (['billed-elsewhere', clientId, asked] as const)
-      : clientId
-        ? (['billed-elsewhere', clientId] as const)
-        : (['billed-elsewhere'] as const),
+      : (['billed-elsewhere', clientId] as const),
   account: () => ['account'] as const,
   billing: () => ['billing'] as const,
   /** The Supabase session, which sign-out ends. */

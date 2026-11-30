@@ -42,7 +42,7 @@ checks and its UI removed
 | Principle | Applies | How the design meets it |
 | --- | --- | --- |
 | I. Never silently modifies user data | Yes | Marks only on a confirmed press; a later entry before the date stays unmarked |
-| II. Logic written twice has a parity test | No | The day boundary is computed once, in the route, by `billingWindow`'s `startOfLocalDate` |
+| II. Logic written twice has a parity test | No | Which entries a date marks and unmarks is written once, in core's `billedElsewhere`; `GET` counts its answer and `PUT` writes it by id |
 | III. Every client through `/api/v1` | Yes | The dialog reads and writes the route |
 | IV. `packages/core` does no I/O | Yes | The route reads and writes; core turns the date into an instant |
 | V. Tests first | Yes | Route tests before the route; a story per state of the section |

@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { http } from 'msw';
+import { BilledElsewhere } from '@stint/schema';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account } from '@/mocks/db';
 import { id, ids } from '@/mocks/fixtures';
+import { handlers } from '@/mocks/handlers';
+import { fail, ok } from '@/mocks/respond';
 import {
   desktop,
   expectOpen,
@@ -540,6 +544,60 @@ export const BilledElsewhereCleared: Story = {
       expect(page.queryByRole('dialog', { name: /^Unmark/ })).toBeNull(),
     );
     await expect(field).toHaveValue('');
+  },
+};
+
+/** A count that fails says so, and pressing again with the same date asks
+    the server again. */
+export const BilledElsewhereCountFails: Story = {
+  ...desktop,
+  parameters: (() => {
+    let failed = false;
+    const none = { entries: 0, seconds: 0 };
+    return {
+      msw: {
+        handlers: {
+          billedElsewhere: http.get(
+            handlers.billedElsewhere.info.path,
+            ({ request }) => {
+              if (!new URL(request.url).searchParams.get('through'))
+                return ok(BilledElsewhere, {
+                  through: null,
+                  marks: none,
+                  unmarks: none,
+                });
+              if (!failed) {
+                failed = true;
+                return fail('INTERNAL');
+              }
+              return ok(BilledElsewhere, {
+                through: null,
+                marks: { entries: 2, seconds: 7200 },
+                unmarks: none,
+              });
+            },
+          ),
+        },
+      },
+    };
+  })(),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = await editNorthwind(page);
+    await userEvent.type(
+      dialog.getByLabelText('Billed elsewhere through'),
+      '2026-09-10',
+    );
+    const mark = dialog.getByRole('button', { name: 'Mark entries billed' });
+    await userEvent.click(mark);
+    await expect(await dialog.findByRole('alert')).toBeVisible();
+    await waitFor(() => expect(mark).toBeEnabled());
+    await userEvent.click(mark);
+    await expect(
+      await page.findByRole('dialog', {
+        name: 'Billed elsewhere through Sep 10, 2026?',
+      }),
+    ).toBeVisible();
   },
 };
 

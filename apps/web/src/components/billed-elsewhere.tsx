@@ -76,7 +76,9 @@ export function BilledElsewhereField({ client }: { client: Client }) {
           disabled={counting || current.isLoading}
           onClick={() => {
             save.reset();
-            setAsked({ through });
+            /* The same date after a failed count is the same key: ask again. */
+            if (asked?.through === through) void counts.refetch();
+            else setAsked({ through });
           }}
         >
           {counting ? <Loader2 aria-hidden className="animate-spin" /> : null}
