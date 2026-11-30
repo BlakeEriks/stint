@@ -33,9 +33,9 @@ import { selectAll } from '@/lib/select-all';
 export type DueRows = Awaited<ReturnType<typeof loadDueRows>>;
 
 /**
- * The rows the inbox's `due` and `overdue` items are built from, for Home
- * and the reminder emails alike. Every read names its account, so the
- * service client, which bypasses RLS, reads only that account's.
+ * The rows the inbox's `due` and `overdue` items are built from. Every read
+ * names its account, so the service client, which bypasses RLS, reads only
+ * that account's.
  */
 export async function loadDueRows(
   db: SupabaseClient,
