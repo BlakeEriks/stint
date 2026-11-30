@@ -549,7 +549,8 @@ the same way, for the reads they include ([Including what a write changed](#incl
 On a preview or in local dev, an `x-stint-now` header (ISO 8601) sets the
 instant `/stats` reads as of, including when a write includes it, so a tester
 can see the home screen as of another day. `/stats` measures a running timer
-at that instant too. Writes and `/summary` stay on the real clock.
+at that instant too. `/cron/reminders` picks the reminders due on that day.
+Other writes and `/summary` stay on the real clock.
 
 `GET /exports/entries` and `GET /exports/invoices` fall back the same way. The
 zone dates each row and names the file, but every record is in the file
