@@ -20,6 +20,17 @@ assessment's verdict was needs-clarification on weak evidence of need
 (`.specify/assessments/calendar-integration/decision.md`); the owner chose
 to build it anyway, as Option B of its `concept.md`.
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: One feed or several? → A: One per account. The meetings a client invites her to land on her own calendar, so one feed covers the common case; several adds a list to manage for a case nobody has measured. The stored shape allows more later. (decided autonomously)
+- Q: How is the link held, and does the API return it? → A: Stored server-side, readable by its owner's account alone, and never returned after it is saved: Settings shows its host and save date. A link on screen is a link in a screenshot; she replaces it by pasting a new one. (decided autonomously)
+- Q: What does "already logged" mean? → A: The entry remembers the event occurrence it came from: the event's id and the occurrence's original start, so an occurrence that later moves still reads as logged. A match by time would mislabel any entry that happens to sit at a meeting's hours; that case is "overlapping" instead, and she decides. (decided autonomously)
+- Q: Which events are declined? → A: Those where an attendee with the email she signs in with has declined. The feed doesn't say which attendee is her otherwise; one shown in error creates nothing on its own. (decided autonomously)
+- Q: Is the link checked when saved, or only when read? → A: Both. Saving reads it once, so a wrong or blocked link is refused at the field where she pasted it; every later read can still fail and says so on the calendar. (decided autonomously)
+- Q: Free plan? → A: Yes. `docs/positioning.md` makes tracking free and complete and only the invoice download paid; a proposal is tracking. (decided autonomously, as positioning says)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Log a meeting from the calendar (Priority: P1)
