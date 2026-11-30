@@ -51,6 +51,7 @@ const scenarios: Record<
       defaultHourlyRate: null,
       billingTimeZone: null,
       welcomedAt: null,
+      invoiceReminders: true,
     });
   },
 };

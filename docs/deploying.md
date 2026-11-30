@@ -114,6 +114,12 @@ Still set in the dashboard:
     organization auth token from Sentry's **Settings → Auth Tokens**. The
     build uploads its source maps with it, so stacks read as source. Unset,
     the build skips the upload and stacks stay minified.
+  - `CRON_SECRET` (**sensitive**) and `RESEND_API_KEY` (**sensitive**), for
+    Production only. Vercel's cron (`crons` in `apps/web/vercel.json`) calls
+    `/api/v1/cron/reminders` daily with the first; the route refuses any call
+    without it. The second is a Resend key with sending access to
+    `runstint.com` (`docs/setup.md` §5), which the reminders send through.
+    Unset, no reminder is sent.
 
 Billing, for Production only (Preview uses Stripe test-mode keys if billing
 is being tried there). Invoicing is free during beta, so nothing asks for

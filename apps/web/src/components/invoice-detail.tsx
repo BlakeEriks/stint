@@ -242,8 +242,8 @@ function InvoiceActions(props: ActionProps) {
   );
 }
 
-/** Downloading is how an invoice reaches a client: the app sends no mail, so
-    it is last, as the primary action. Neither shows until the invoice itself
+/** Downloading is how an invoice reaches a client: Stint never emails one,
+    so it is last, as the primary action. Neither shows until the invoice itself
     answers: the lists it first draws from don't say whether its PDF opens. */
 function DownloadAction({
   invoice,

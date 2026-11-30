@@ -113,7 +113,7 @@ after that.
 - The day's reminders reach their limit: the rest wait for the next run.
 - Sending fails: that reminder is not recorded as sent, so the next run
   tries it again.
-- An overdue invoice's client is archived: the email names the invoice
+- An overdue invoice carries no client name: the email names the invoice
   alone.
 - The account is deleted: its sent-reminder records go with it.
 

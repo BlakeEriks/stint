@@ -44,6 +44,9 @@ export const Settings = z.object({
   nextInvoiceNumber: z.number().int().positive().max(NEXT_INVOICE_NUMBER_MAX),
   /** When the welcome dialog was finished or skipped; null shows it. */
   welcomedAt: iso.nullable(),
+  /** Whether to email the user when a period is ready to invoice or an
+      invoice turns overdue (`/api/v1/cron/reminders`). */
+  invoiceReminders: z.boolean(),
 });
 /** `nextInvoiceNumber` stays past the highest number an invoice holds and
     under its ceiling.

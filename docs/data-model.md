@@ -91,6 +91,9 @@ welcome dialog sets it to the device's
 zone; accounts that predate it took their newest invoice's `tz`. Null, on an
 account with neither, uses the device's zone.
 
+**`invoice_reminders`, default true, turns reminder emails on or off.**
+`reminder_recipients()` lists the accounts it's on for.
+
 **`max_entry_hours` defaults to 12; `min_entry_seconds` to null.** The long
 side is how a timer left running overnight reaches the inbox once it is
 stopped. Null retires that side of the strange-duration row. Seconds on the
@@ -290,6 +293,14 @@ Stripe's current record (`syncCustomer()`, `apps/web/src/lib/billing.ts`).
 paid. Whether a status is paid is `planOf()` in `@stint/core`, not SQL. It
 goes with the account (`on delete cascade`), after `DELETE /account` has
 canceled any live subscription at Stripe.
+
+### `private.reminders_sent`
+Each reminder email sent, keyed by account, `kind` (`due` or `overdue`) and
+`ref` (the invoice id, or `<client id>:<period start>`), so an item is
+emailed once. Like the sign-in throttle, it lives in `private` with RLS on
+and no policy; only `claim_reminder()` and `release_reminder()`, which only
+`service_role` may call, reach it. `claim_reminder()` also refuses past 50
+sent in 24 hours. It goes with the account (`on delete cascade`).
 
 ### `private.sign_in_code_requests`
 When each client address asked `POST /auth/code` for a sign-in code, for

@@ -4045,6 +4045,108 @@ test('/stats reads clients ready to invoice in the billing zone', async () => {
   ]);
 });
 
+// ── reminder emails ────────────────────────────────────────────────
+/* The day after September ends: the month is ready to invoice, and an
+   invoice due Sep 23 turns overdue past the inbox's 7-day grace. Which
+   items count, and their words, are core's table (`reminders.test.ts`);
+   this holds the reads, the secret and the once-only claim. */
+const REMINDER_DAY = '2026-10-01T15:00:00Z';
+
+/** The reminder job's answer to a run, and the subjects it mailed. */
+async function runReminders(
+  auth = 'Bearer cron-test',
+  answer = () => new Response('{}'),
+) {
+  const { GET } = await import('../src/app/api/v1/cron/reminders/route.ts');
+  const mailed: string[] = [];
+  (globalThis as any).__TEST_MAIL__ = async (_: string, init: RequestInit) => {
+    mailed.push(JSON.parse(String(init.body)).subject);
+    return answer();
+  };
+  const res = await json(
+    await GET(
+      new Request('http://t/api/v1/cron/reminders', {
+        headers: { authorization: auth, 'x-stint-now': REMINDER_DAY },
+      }),
+    ),
+  );
+  return { ...res, mailed };
+}
+
+async function seedReminders() {
+  process.env.CRON_SECRET = 'cron-test';
+  process.env.RESEND_API_KEY = 're_test';
+  await pool.query('delete from private.reminders_sent');
+  await pool.query(`update clients set billing_period = 'monthly'`);
+  await seedEntry({ id: E(1), hours: 2 });
+  await pool.query(
+    `insert into invoices
+       (id,user_id,client_id,client_name,invoice_number,sequence_no,status,
+        issue_date,due_date,period_start,period_end,subtotal,tax_rate,
+        tax_amount,total,currency,grouping_mode)
+     values ('ff000000-0000-4000-8000-000000000001',$1,$2,'Northwind',
+       'INV-0042',42,'sent','2026-08-24','2026-09-23','2026-08-01',
+       '2026-08-31',1200,0,0,1200,'USD','entry')`,
+    [USER, CLIENT],
+  );
+}
+
+const SUBJECTS = [
+  'Northwind: September is ready to invoice',
+  'INV-0042 to Northwind is 8 days late',
+];
+
+test('the reminder job answers only the scheduler', async () => {
+  await seedReminders();
+  assert.equal((await runReminders('Bearer wrong')).status, 401);
+  delete process.env.CRON_SECRET;
+  const unset = await runReminders('Bearer ');
+  assert.equal(unset.status, 401, 'no secret refuses everyone');
+  assert.deepEqual(unset.mailed, []);
+});
+
+test('each fresh due and overdue item is emailed once, however often the job runs', async () => {
+  await seedReminders();
+  const first = await runReminders();
+  assert.deepEqual(first.body, { sent: 2 });
+  assert.deepEqual(first.mailed, SUBJECTS);
+  assert.deepEqual((await runReminders()).mailed, [], 'never a second time');
+});
+
+test('a failed send is tried again on the next run', async () => {
+  await seedReminders();
+  const failed = await runReminders(
+    undefined,
+    () => new Response('down', { status: 500 }),
+  );
+  assert.equal(failed.status, 500);
+  assert.deepEqual((await runReminders()).mailed, SUBJECTS);
+});
+
+test('no reminder past the daily limit, nor to an account that turned them off', async () => {
+  await seedReminders();
+  await pool.query(
+    `insert into private.reminders_sent (user_id,kind,ref)
+     select $1, 'due', 'earlier:' || n from generate_series(1, 50) n`,
+    [USER],
+  );
+  assert.deepEqual((await runReminders()).mailed, [], '50 in 24 hours');
+
+  await pool.query('delete from private.reminders_sent');
+  await pool.query(
+    'update user_settings set invoice_reminders = false where user_id = $1',
+    [USER],
+  );
+  try {
+    assert.deepEqual((await runReminders()).mailed, [], 'turned off');
+  } finally {
+    await pool.query(
+      'update user_settings set invoice_reminders = true where user_id = $1',
+      [USER],
+    );
+  }
+});
+
 test('a draft is stale by its period end, at the total of the work it holds', async () => {
   const r = await live();
   const { GET: stats } = await import('../src/app/api/v1/stats/route.ts');

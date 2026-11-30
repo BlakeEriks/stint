@@ -23,6 +23,7 @@ import {
   formatCompact,
   formatCurrency,
   parseTermsDays,
+  periodName,
 } from '@stint/core';
 import {
   Check,
@@ -44,7 +45,7 @@ import {
 import { useExit } from '@/lib/client/use-exit';
 import { timeZone as tz } from '@/lib/client/use-timer';
 import { EntryDialog } from './entry-dialog';
-import { newInvoiceHref, periodName } from './invoice-bits';
+import { newInvoiceHref } from './invoice-bits';
 import { MarkSentDialog } from './mark-sent-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

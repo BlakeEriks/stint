@@ -204,7 +204,8 @@ read, or null; the Inbox quotes it until a `PATCH /settings` carries
 ## Clients / projects / settings
 
 Standard CRUD: `GET|POST /clients`, `GET|PATCH|DELETE /clients/:id`, same for
-`/projects` and `/payment-profiles`. `GET|PATCH /settings`.
+`/projects` and `/payment-profiles`. `GET|PATCH /settings`; its
+`invoiceReminders` turns reminder emails on or off (`/cron/reminders`).
 
 `GET /account` counts what deleting it would remove — `{ entries, clients,
 projects, invoices }`, archived rows included. `DELETE /account` removes the
@@ -403,6 +404,7 @@ price). Until `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` and
 | `POST` | `/billing/checkout` | `{ url }` of a Stripe Checkout page for the yearly price, returning to `/settings?checkout={CHECKOUT_SESSION_ID}`. `409 ALREADY_SUBSCRIBED` if paid. |
 | `POST` | `/billing/portal` | `{ url }` of the Stripe Customer Portal (cancel, resume, card, receipts). `409 NOT_SUBSCRIBED` with no Stripe customer. |
 | `POST` | `/billing/sync` | `{ sessionId }` → the caller's `Billing`, after storing what Stripe says about that Checkout session now. `404 CHECKOUT_NOT_FOUND` for an unknown session or another user's. |
+| `GET` | `/cron/reminders` | **No session**: Vercel's cron calls it daily with `Authorization: Bearer $CRON_SECRET`; `401` without it, or while it is unset. Emails each account with `invoiceReminders` on about its `due` and `overdue` inbox items that appeared in the last 3 days, once each, at most 50 in 24 hours. Returns `{ sent }`. |
 | `POST` | `/billing/webhook` | **No session**: called by Stripe and authenticated by the `stripe-signature` header against the raw body (`400` if missing or invalid). Each subscription event re-reads the customer from Stripe and stores that, so a duplicate or late event changes nothing. `500` on a failed sync, so Stripe retries. |
 
 ## Payment details
