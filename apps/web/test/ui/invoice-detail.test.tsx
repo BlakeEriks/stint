@@ -71,6 +71,9 @@ function serve(
         });
         return new Response('{}', { status: 200 });
       }
+      if (String(url).includes('/clients')) {
+        return new Response('{"clients":[]}', { status: 200 });
+      }
       return new Response(
         JSON.stringify({
           /* FLAT, matching the route: a stub is only as good as its

@@ -77,12 +77,29 @@ export function InvoiceDetail({ id }: { id: string }) {
     queryFn: () => api.invoice(id),
     placeholderData: () => fromList(qc, id),
   });
+  // The invoice list's query, so opening from it draws the pip at once.
+  const clients = useQuery({
+    queryKey: keys.clients({ archived: true }),
+    queryFn: () => api.clients({ includeArchived: true }),
+  });
   const actions = useInvoiceActions(id);
 
   return (
     <DetailPage back="/invoices" label="Invoices" fills>
-      <Listing query={query} missing="That invoice no longer exists.">
-        {(data) => <Loaded data={data} actions={actions} />}
+      <Listing
+        query={query}
+        also={[clients]}
+        missing="That invoice no longer exists."
+      >
+        {(data) => (
+          <Loaded
+            data={data}
+            clientColor={
+              clients.data?.clients.find((c) => c.id === data.clientId)?.color
+            }
+            actions={actions}
+          />
+        )}
       </Listing>
     </DetailPage>
   );
@@ -91,9 +108,11 @@ export function InvoiceDetail({ id }: { id: string }) {
 /** The invoice itself, as the PDF prints it, with what can be done to it. */
 function Loaded({
   data: invoice,
+  clientColor,
   actions,
 }: {
   data: Shown;
+  clientColor?: string | null;
   actions: UseInvoiceActions;
 }) {
   const unrated = invoice.unratedEntries ?? [];
@@ -105,10 +124,8 @@ function Loaded({
           <h1 className="truncate type-title text-strong">
             {invoice.invoiceNumber}
           </h1>
-          {/* Neutral, as the whole header is: the ring takes no client
-              color. */}
           <p className="mt-1 flex min-w-0 items-center gap-1.5 type-support">
-            <Pip />
+            <Pip color={clientColor} />
             <span className="truncate text-muted">{invoice.billTo.name}</span>
             <span className="flex-none text-subtle">
               · {periodName(invoice.periodStart, invoice.periodEnd)}

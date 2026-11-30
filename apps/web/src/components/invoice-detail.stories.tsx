@@ -265,13 +265,18 @@ export const DraftDueSinceDownload: Story = {
 };
 
 /** Not yet due: its due and sent dates, then Void, Download PDF and Mark
-    paid. An issued invoice is the invoice, not a preview of it. */
+    paid. An issued invoice is the invoice, not a preview of it. The pip is
+    the client's color. */
 export const Sent: Story = {
   ...desktop,
   args: { id: invoice(14) },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await statusLine(canvasElement, 'Due Oct 12 · Sent Sep 12');
+    await expect(
+      canvasElement.querySelector<HTMLElement>('header p > span[aria-hidden]')
+        ?.style.backgroundColor,
+    ).toBe('rgb(163, 144, 220)');
     await expect(names(await row(canvasElement))).toEqual([
       'Void',
       'Download PDF',
@@ -281,7 +286,7 @@ export const Sent: Story = {
   },
 };
 
-/** Past due: the status line is the header's one color. */
+/** Past due: the status line is the header's one status color. */
 export const Overdue: Story = {
   ...desktop,
   args: { id: invoice(13) },
@@ -293,7 +298,8 @@ export const Overdue: Story = {
   },
 };
 
-/** The state this page is almost always in, all of it neutral. */
+/** The state this page is almost always in, all of it neutral but the
+    client's pip. */
 export const Paid: Story = {
   ...desktop,
   args: { id: invoice(12) },
