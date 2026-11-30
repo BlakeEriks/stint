@@ -4052,16 +4052,21 @@ test('/stats reads clients ready to invoice in the billing zone', async () => {
    this holds the reads, the secret and the once-only claim. */
 const REMINDER_DAY = '2026-10-01T15:00:00Z';
 
-/** The reminder job's answer to a run, and the subjects it mailed. */
+/** The reminder job's answer to a run, and the `kind:ref` of each email
+ *  the mail service took. `answer` is the service's reply to each send. */
 async function runReminders(
   auth = 'Bearer cron-test',
-  answer = () => new Response('{}'),
+  answer = (_n: number) => new Response('{}'),
 ) {
   const { GET } = await import('../src/app/api/v1/cron/reminders/route.ts');
   const mailed: string[] = [];
+  let n = 0;
   (globalThis as any).__TEST_MAIL__ = async (_: string, init: RequestInit) => {
-    mailed.push(JSON.parse(String(init.body)).subject);
-    return answer();
+    const res = answer(n++);
+    const key =
+      (init.headers as Record<string, string>)['idempotency-key'] ?? '';
+    if (res.ok) mailed.push(key.slice(USER.length + 1));
+    return res;
   };
   const res = await json(
     await GET(
@@ -4084,17 +4089,16 @@ async function seedReminders() {
        (id,user_id,client_id,client_name,invoice_number,sequence_no,status,
         issue_date,due_date,period_start,period_end,subtotal,tax_rate,
         tax_amount,total,currency,grouping_mode)
-     values ('ff000000-0000-4000-8000-000000000001',$1,$2,'Northwind',
+     values ($3,$1,$2,'Northwind',
        'INV-0042',42,'sent','2026-08-24','2026-09-23','2026-08-01',
        '2026-08-31',1200,0,0,1200,'USD','entry')`,
-    [USER, CLIENT],
+    [USER, CLIENT, OVERDUE_INVOICE],
   );
 }
 
-const SUBJECTS = [
-  'Northwind: September is ready to invoice',
-  'INV-0042 to Northwind is 8 days late',
-];
+const OVERDUE_INVOICE = 'ff000000-0000-4000-8000-000000000001';
+const DUE_KEY = `due:${CLIENT}:2026-09-01`;
+const OVERDUE_KEY = `overdue:${OVERDUE_INVOICE}`;
 
 test('the reminder job answers only the scheduler', async () => {
   await seedReminders();
@@ -4109,18 +4113,26 @@ test('each fresh due and overdue item is emailed once, however often the job run
   await seedReminders();
   const first = await runReminders();
   assert.deepEqual(first.body, { sent: 2 });
-  assert.deepEqual(first.mailed, SUBJECTS);
+  assert.deepEqual(first.mailed, [DUE_KEY, OVERDUE_KEY]);
   assert.deepEqual((await runReminders()).mailed, [], 'never a second time');
 });
 
-test('a failed send is tried again on the next run', async () => {
+test('a failed send stops only itself, and is tried again on the next run', async () => {
   await seedReminders();
-  const failed = await runReminders(
-    undefined,
-    () => new Response('down', { status: 500 }),
+  const failed = await runReminders(undefined, (n) =>
+    n === 0 ? new Response('down', { status: 500 }) : new Response('{}'),
   );
   assert.equal(failed.status, 500);
-  assert.deepEqual((await runReminders()).mailed, SUBJECTS);
+  assert.deepEqual(failed.mailed, [OVERDUE_KEY], 'the rest still go');
+  assert.deepEqual((await runReminders()).mailed, [DUE_KEY]);
+});
+
+test('with no mail service set, nothing is marked sent', async () => {
+  await seedReminders();
+  delete process.env.RESEND_API_KEY;
+  assert.equal((await runReminders()).status, 500);
+  process.env.RESEND_API_KEY = 're_test';
+  assert.deepEqual((await runReminders()).mailed, [DUE_KEY, OVERDUE_KEY]);
 });
 
 test('no reminder past the daily limit, nor to an account that turned them off', async () => {

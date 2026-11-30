@@ -5,15 +5,9 @@ import { readsAt } from '@/lib/reads-at';
 import { sendReminders } from '@/lib/reminders';
 import { serviceClient } from '@/lib/supabase';
 
-/**
- * GET /api/v1/cron/reminders. **No session**: Vercel's cron calls it once a
- * day (`apps/web/vercel.json`), on production only, with
- * `Authorization: Bearer $CRON_SECRET`. Anyone else, or any call while the
- * secret is unset, is refused.
- *
- * Emails each account about its fresh due and overdue inbox items, once
- * each (`sendReminders`). Locally, `x-stint-now` picks the day it runs on.
- */
+/** GET /api/v1/cron/reminders. **No session**: Vercel's cron calls it once a
+ *  day (`apps/web/vercel.json`), on production only, with
+ *  `Authorization: Bearer $CRON_SECRET`. */
 export const GET = handle(async (req: Request) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || !matches(req.headers.get('authorization'), `Bearer ${secret}`))

@@ -15,6 +15,7 @@ const due = (periodStart: string, periodEnd: string) => ({
 
 const overdue = (daysLate: number, clientName: string | null = 'Acme') => ({
   invoiceId: 'i1',
+  clientId: 'c1',
   invoiceNumber: 'INV-0042',
   clientName,
   amount: 1200.5,

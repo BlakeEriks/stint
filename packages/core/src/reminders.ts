@@ -1,6 +1,8 @@
 import { periodName } from './billing-period.ts';
 import { addDays } from './calendar.ts';
 import { formatCurrency } from './format.ts';
+import type { unbilledDue } from './live-draft.ts';
+import type { buildOverdueInvoices } from './stats.ts';
 import { daysBetweenKeys, OVERDUE_GRACE_DAYS } from './stats.ts';
 
 /**
@@ -14,25 +16,8 @@ export const REMINDER_WINDOW_DAYS = 3;
  *  so sign-in mail always has the rest. */
 export const REMINDERS_PER_DAY = 50;
 
-/** The inbox's `due` row, as `unbilledDue()` builds it. */
-interface DueItem {
-  clientId: string;
-  clientName: string;
-  amount: number;
-  currency: string;
-  periodStart: string;
-  periodEnd: string;
-}
-
-/** The inbox's `overdue` row, as `buildOverdueInvoices()` builds it. */
-interface OverdueItem {
-  invoiceId: string;
-  invoiceNumber: string;
-  clientName: string | null;
-  amount: number;
-  currency: string;
-  daysLate: number;
-}
+type DueItem = ReturnType<typeof unbilledDue>[number];
+type OverdueItem = ReturnType<typeof buildOverdueInvoices>[number];
 
 export interface Reminder {
   kind: 'due' | 'overdue';

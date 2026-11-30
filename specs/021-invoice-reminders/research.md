@@ -8,7 +8,7 @@
 
 ## Sending
 
-- **Decision**: Resend's HTTP API with `RESEND_API_KEY`, from `Stint <reminders@runstint.com>`, carrying an `Idempotency-Key`. With no key, Mailpit's send API at `MAILPIT_URL` (local dev); with neither, nothing is sent.
+- **Decision**: Resend's HTTP API with `RESEND_API_KEY`, from `Stint <reminders@runstint.com>`, carrying an `Idempotency-Key`. With no key, Mailpit's send API at `MAILPIT_URL` (local dev); with neither, the send throws and the claim is released.
 - **Rationale**: Resend already sends sign-in mail for `runstint.com`, so the domain is verified. `fetch` needs no new package. Mailpit is what local dev already reads sign-in mail in.
 - **Alternatives**: SMTP through a mail library would add a dependency for one call.
 
