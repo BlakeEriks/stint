@@ -169,14 +169,6 @@ export const refusals = {
       { running },
     ),
   noTimer: refusal('NO_TIMER_RUNNING', 'No timer is running.'),
-  markInvoiced: refusal(
-    'ENTRY_ALREADY_INVOICED',
-    'This entry is on an invoice, so it can’t be marked billed elsewhere.',
-  ),
-  markRunning: refusal(
-    'TIMER_ALREADY_RUNNING',
-    'Stop this timer before marking it billed elsewhere.',
-  ),
   noSuchClient: refusal('VALIDATION_FAILED', 'That client doesn’t exist.'),
   undatedOneOff: refusal(
     'VALIDATION_FAILED',

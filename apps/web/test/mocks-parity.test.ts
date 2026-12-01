@@ -354,7 +354,7 @@ interface Write {
   handler: Handler;
   /** The route's folder under `api/v1`, as `entries/[id]`. */
   route: string;
-  method: 'POST' | 'PATCH' | 'DELETE';
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   url: string;
   params?: Record<string, string>;
   body?: unknown;
@@ -480,26 +480,15 @@ const writes: Record<string, [Scenario, (db: Db) => Write]> = {
       body: { endedAt: db.entries.at(-1)!.startedAt },
     }),
   ],
-  'mark an invoiced entry billed elsewhere': [
+  'mark a client billed elsewhere through a date': [
     'seeded',
-    (db) => ({
-      handler: 'updateEntry',
-      route: 'entries/[id]',
-      method: 'PATCH',
-      url: `/api/v1/entries/${billedOn(db, 13)}`,
-      params: { id: billedOn(db, 13) },
-      body: { invoicedElsewhere: true },
-    }),
-  ],
-  'mark a running entry billed elsewhere': [
-    running,
     () => ({
-      handler: 'updateEntry',
-      route: 'entries/[id]',
-      method: 'PATCH',
-      url: `/api/v1/entries/${id(9000)}`,
-      params: { id: id(9000) },
-      body: { invoicedElsewhere: true },
+      handler: 'setBilledElsewhere',
+      route: 'clients/[id]/billed-elsewhere',
+      method: 'PUT',
+      url: `/api/v1/clients/${ids.northwind}/billed-elsewhere?tz=${ZONE}`,
+      params: { id: ids.northwind },
+      body: { through: '2026-09-10' },
     }),
   ],
   'edit a missing entry': [

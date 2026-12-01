@@ -13,6 +13,7 @@ import {
   useRestoreClient,
 } from '@/lib/client/use-archive-client';
 import { ArchiveButton } from './archive-button';
+import { BilledElsewhereField } from './billed-elsewhere';
 import { ClientForm } from './client-form';
 
 /**
@@ -73,6 +74,9 @@ export function ClientDialog({
             )
           }
         />
+        {/* Its own press, below the form's Save: it writes entries, not
+            the client, and confirms with what it changes. */}
+        {client ? <BilledElsewhereField client={client} /> : null}
       </DialogContent>
     </Dialog>
   );
