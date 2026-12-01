@@ -382,7 +382,7 @@ take a raise back (`PATCH /settings`).
 - `invoice_number` and `sequence_no` unique per user.
 - Enumerations are check constraints, not conventions: `status`,
   `grouping_mode`, `time_format`, `account_type`, `fee_allocation`,
-  `monthly_target_unit`.
+  `monthly_target_unit`, `projection_days`.
 - Ranges: `week_starts_on` 0–6, `tax_rate` 0–100,
   `min_entry_seconds > 0`, `max_entry_hours > 0`,
   `next_invoice_number > 0`, `monthly_target > 0`,
