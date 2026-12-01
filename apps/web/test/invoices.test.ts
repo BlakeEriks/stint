@@ -2194,7 +2194,6 @@ test('the last profile cannot be un-defaulted into silence', async () => {
   const res = await json(
     await PATCH(req('/pp', { isDefault: false }, 'PATCH'), ctx(only.body.id)),
   );
-  // An already-satisfied request answers with the row, not a refusal.
   assert.equal(res.status, 200);
   assert.equal(res.body.isDefault, true);
 

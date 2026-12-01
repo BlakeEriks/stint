@@ -21,10 +21,10 @@ function found<T>(row: T | null): T {
 
 /* Demoting the only profile would leave the user with no default, and
    `loadPaymentProfile` then resolves to null — so the next invoice renders
-   with no bank details and nothing says why. The index stops two defaults;
-   nothing stopped zero. Creation guarantees the first profile is the
-   default, and this keeps that true after an edit. */
-async function keepsDefault(db: Db, id: string): Promise<boolean> {
+   with no bank details and nothing says why. The index stops two defaults.
+   Creation guarantees the first profile is the default, and this keeps that
+   true after an edit. */
+async function hasOtherLiveProfile(db: Db, id: string): Promise<boolean> {
   const { data, error } = await db
     .from('payment_profiles')
     .select('id')
@@ -78,7 +78,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     if (clearError) throw clearError;
   }
 
-  if (patch.isDefault === false && !(await keepsDefault(db, id))) {
+  if (patch.isDefault === false && !(await hasOtherLiveProfile(db, id))) {
     delete update.is_default;
   }
 
