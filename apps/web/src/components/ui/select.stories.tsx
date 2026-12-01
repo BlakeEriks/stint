@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { skipping } from '@/mocks/screen';
+import { skipping } from '@/mocks/a11y';
 import { Label } from './label';
 import {
   Select,

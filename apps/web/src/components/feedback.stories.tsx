@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account } from '@/mocks/db';
-import { expectOpen, failing, phone, screen, stalled } from '@/mocks/screen';
+import { expectOpen } from '@/mocks/expect';
+import { failing, stalled } from '@/mocks/override';
+import { screen } from '@/mocks/screen';
+import { phone } from '@/mocks/viewports';
 import { AppShell } from './app-shell';
 import { Home } from './home';
 

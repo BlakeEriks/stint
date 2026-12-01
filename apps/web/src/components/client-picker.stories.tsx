@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { userEvent, within } from 'storybook/test';
 import { seed } from '@/mocks/fixtures';
-import { expectOpen, menuOpen } from '@/mocks/screen';
+import { menuOpen } from '@/mocks/a11y';
+import { expectOpen } from '@/mocks/expect';
 import { NOW } from '@/mocks/time.mts';
 import { ClientPicker } from './client-picker';
 

@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account } from '@/mocks/db';
-import { desktop, failing, foldDock, screen, wide } from '@/mocks/screen';
+import { failing } from '@/mocks/override';
+import { screen } from '@/mocks/screen';
+import { desktop, foldDock, wide } from '@/mocks/viewports';
 import { AppShell } from './app-shell';
 import { Page } from './page';
 
