@@ -2060,13 +2060,15 @@ test('a profile can be read back by id', async () => {
 });
 
 test('an unknown profile id is 404, not an empty 200', async () => {
-  const { GET } = await import(
+  const { GET, PATCH } = await import(
     '../src/app/api/v1/payment-profiles/[id]/route.ts'
   );
-  const res = await json(
-    await GET(req('/pp'), ctx('018f0000-0000-7000-8000-0000000000ff')),
-  );
-  assert.equal(res.status, 404);
+  const unknown = ctx('018f0000-0000-7000-8000-0000000000ff');
+  assert.equal((await GET(req('/pp'), unknown)).status, 404);
+  for (const body of [{ name: 'ACH' }, { isDefault: false }]) {
+    const res = await PATCH(req('/pp', body, 'PATCH'), unknown);
+    assert.equal(res.status, 404, JSON.stringify(body));
+  }
 });
 
 test('promoting a profile demotes the one that was default', async () => {
@@ -2189,9 +2191,12 @@ test('the last profile cannot be un-defaulted into silence', async () => {
     await createProfile(req('/pp', { name: 'ACH', accountNumber: '111' })),
   );
 
-  await json(
+  const res = await json(
     await PATCH(req('/pp', { isDefault: false }, 'PATCH'), ctx(only.body.id)),
   );
+  // An already-satisfied request answers with the row, not a refusal.
+  assert.equal(res.status, 200);
+  assert.equal(res.body.isDefault, true);
 
   /* PATCH must not take away the guarantee `POST` makes. */
   const { rows } = await pool.query(

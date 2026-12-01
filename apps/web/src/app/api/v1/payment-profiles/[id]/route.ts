@@ -12,6 +12,27 @@ import {
 import { UpdatePaymentProfile } from '@stint/schema';
 
 type Ctx = { params: Promise<{ id: string }> };
+type Db = Awaited<ReturnType<typeof requireSession>>['db'];
+
+function found<T>(row: T | null): T {
+  if (!row) throw new ApiError('ENTRY_NOT_FOUND', 'Payment profile not found');
+  return row;
+}
+
+/* Demoting the only profile would leave the user with no default, and
+   `loadPaymentProfile` then resolves to null — so the next invoice renders
+   with no bank details and nothing says why. The index stops two defaults;
+   nothing stopped zero. Creation guarantees the first profile is the
+   default, and this keeps that true after an edit. */
+async function keepsDefault(db: Db, id: string): Promise<boolean> {
+  const { data, error } = await db
+    .from('payment_profiles')
+    .select('id')
+    .is('archived_at', null)
+    .neq('id', id);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
 
 export const GET = handle(async (req: Request, ctx: Ctx) => {
   const { db } = await requireSession(req);
@@ -24,9 +45,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
     .maybeSingle();
 
   if (error) throw error;
-  if (!data) throw new ApiError('ENTRY_NOT_FOUND', 'Payment profile not found');
-
-  return NextResponse.json(toPaymentProfile(data as PaymentProfileRow));
+  return NextResponse.json(toPaymentProfile(found(data) as PaymentProfileRow));
 });
 
 /**
@@ -59,49 +78,21 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
     if (clearError) throw clearError;
   }
 
-  /* Demoting the only profile would leave the user with no default, and
-     `loadPaymentProfile` then resolves to null — so the next invoice renders
-     with no bank details and nothing says why. The index stops two defaults;
-     nothing stopped zero. Creation guarantees the first profile is the
-     default, and this keeps that true after an edit. */
-  if (patch.isDefault === false) {
-    const { data: others, error: othersError } = await db
-      .from('payment_profiles')
-      .select('id')
-      .is('archived_at', null)
-      .neq('id', id);
-    if (othersError) throw othersError;
-    if ((others ?? []).length === 0) {
-      delete update.is_default;
-      // `is_default: false` may have been the only field, and an update with
-      // no columns is not a request to reject — it is one already satisfied.
-      if (Object.keys(update).length === 0) {
-        const { data: unchanged, error: readError } = await db
-          .from('payment_profiles')
-          .select(PAYMENT_PROFILE_COLUMNS)
-          .eq('id', id)
-          .maybeSingle();
-        if (readError) throw readError;
-        if (!unchanged)
-          throw new ApiError('ENTRY_NOT_FOUND', 'Payment profile not found');
-        return NextResponse.json(
-          toPaymentProfile(unchanged as PaymentProfileRow),
-        );
-      }
-    }
+  if (patch.isDefault === false && !(await keepsDefault(db, id))) {
+    delete update.is_default;
   }
 
-  const { data, error } = await db
-    .from('payment_profiles')
-    .update(update)
-    .eq('id', id)
-    .select(PAYMENT_PROFILE_COLUMNS)
-    .maybeSingle();
+  // `is_default: false` may have been the only field, and an update with no
+  // columns is not a request to reject — it is one already satisfied.
+  const table = db.from('payment_profiles');
+  const query =
+    Object.keys(update).length === 0
+      ? table.select(PAYMENT_PROFILE_COLUMNS)
+      : table.update(update).select(PAYMENT_PROFILE_COLUMNS);
+  const { data, error } = await query.eq('id', id).maybeSingle();
 
   if (error) throw error;
-  if (!data) throw new ApiError('ENTRY_NOT_FOUND', 'Payment profile not found');
-
-  return NextResponse.json(toPaymentProfile(data as PaymentProfileRow));
+  return NextResponse.json(toPaymentProfile(found(data) as PaymentProfileRow));
 });
 
 /**
@@ -121,8 +112,7 @@ export const DELETE = handle(async (req: Request, ctx: Ctx) => {
     .eq('id', id)
     .maybeSingle();
   if (beforeError) throw beforeError;
-  if (!before)
-    throw new ApiError('ENTRY_NOT_FOUND', 'Payment profile not found');
+  const { is_default: wasDefault } = found(before);
 
   const { data, error } = await db
     .from('payment_profiles')
@@ -132,13 +122,13 @@ export const DELETE = handle(async (req: Request, ctx: Ctx) => {
     .maybeSingle();
 
   if (error) throw error;
-  if (!data) throw new ApiError('ENTRY_NOT_FOUND', 'Payment profile not found');
+  found(data);
 
   /* Archiving the default cleared the flag and stopped there, so a user with
      other live profiles was left with none of them default — and resolution
      falls through to null, putting an invoice out with no bank details. The
      default moves to a survivor rather than evaporating. */
-  if (before.is_default) {
+  if (wasDefault) {
     const { data: survivors, error: survivorError } = await db
       .from('payment_profiles')
       .select('id')
