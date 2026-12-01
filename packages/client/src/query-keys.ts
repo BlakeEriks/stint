@@ -45,6 +45,12 @@ export const keys = {
   settings: () => ['settings'] as const,
   paymentProfiles: () => ['payment-profiles'] as const,
   connectedApps: () => ['connected-apps'] as const,
+  calendarFeed: () => ['calendar-feed'] as const,
+  /** Under `calendarFeed()`, so a saved or removed link refetches them. */
+  feedEvents: (from?: string, to?: string, tz?: string) =>
+    from
+      ? (['calendar-feed', 'events', from, to, tz] as const)
+      : (['calendar-feed', 'events'] as const),
   /** A mutation key, not a query: a press that creates an entry under the
       id it sends, so a screen can find the ones still waiting. */
   createsEntry: () => ['creates-entry'] as const,

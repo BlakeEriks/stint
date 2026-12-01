@@ -130,9 +130,10 @@ async function resolve(host: string): Promise<string> {
     }
   }
   // Every address a name gives must be public, or a retry could pick one.
-  if (addresses.length === 0 || addresses.some(isInternal))
+  const [first] = addresses;
+  if (first === undefined || addresses.some(isInternal))
     throw new FeedUnreadable('it points at a private address');
-  return addresses[0];
+  return first;
 }
 
 /** A network failure, said; anything else is a bug and rethrown. */

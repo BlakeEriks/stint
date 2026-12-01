@@ -8,6 +8,7 @@ import { PaymentProfiles } from './payment-profiles';
 import { AccountSection } from './account-section';
 import { PlanSection } from './plan-section';
 import { ExportSection } from './export-section';
+import { CalendarFeedSection } from './calendar-feed-section';
 import { ConnectedApps } from './connected-apps';
 import { useQuery } from '@tanstack/react-query';
 import { api, type Settings } from '@/lib/client/api';
@@ -64,6 +65,7 @@ function Sections({ loaded }: { loaded: Settings }) {
         </div>
       </Section>
       <ExportSection />
+      <CalendarFeedSection />
       <ConnectedApps />
       <PlanSection />
       <AccountSection />

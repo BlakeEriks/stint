@@ -2,6 +2,7 @@
 
 import { useDialog } from '@/lib/client/use-dialog';
 import { useEntryDrag } from '@/lib/client/use-entry-drag';
+import type { Proposal } from '@/lib/client/use-calendar';
 import type { Project, TimeEntry } from '@/lib/client/api';
 import { EntryDialog, type Opens } from './entry-dialog';
 
@@ -27,9 +28,22 @@ export function useEntryEditor(projects: Project[]) {
       },
     });
 
+  /* A calendar-feed event opens Add filled from it, landing on the project:
+     the one thing it can't say, and never guessed. */
+  const propose = (p: Proposal) =>
+    editor.show({
+      seed: {
+        startedAt: p.startedAt,
+        endedAt: p.endedAt,
+        taskName: p.title,
+        calendarEvent: p.key,
+      },
+    });
+
   const dialog = editor.subject ? (
     <EntryDialog
       {...editor.subject}
+      focus={editor.subject.seed?.calendarEvent ? 'project' : 'task'}
       open={editor.open}
       onOpenChange={(open) => {
         editor.onOpenChange(open);
@@ -39,5 +53,5 @@ export function useEntryEditor(projects: Project[]) {
     />
   ) : null;
 
-  return { drag, edit, create, dialog };
+  return { drag, edit, create, propose, dialog };
 }

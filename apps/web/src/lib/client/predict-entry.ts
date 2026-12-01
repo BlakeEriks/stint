@@ -10,6 +10,8 @@ export interface CreatedEntry {
   startedAt: string;
   endedAt: string;
   isBillable: boolean;
+  /** Made from a calendar-feed proposal: its occurrence. */
+  calendarEvent?: string;
 }
 
 /**
@@ -34,6 +36,7 @@ export function predictCreatedEntry(
     rateOverride: null,
     durationOk: false,
     invoicedElsewhere: false,
+    calendarEvent: created.calendarEvent ?? null,
   };
 
   if (has(current, 'entries') && key[0] === 'entries')

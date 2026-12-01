@@ -8,7 +8,9 @@ import {
   startOfLocalDayOffset,
   localDateKey,
   splitByLocalDay,
+  markProposals,
 } from '@stint/core';
+import type { FeedEvent } from '@stint/schema';
 import { api, type CalendarDay, type TimeEntry } from './api';
 import { timeZone as tz } from './use-timer';
 import { keys, appNow, useInterval } from '@stint/client';
@@ -19,6 +21,17 @@ export interface PositionedEntry {
   top: number;
   height: number;
   /** Side-by-side lanes for entries that overlap in time. */
+  lane: number;
+  lanes: number;
+}
+
+/** A calendar-feed event not yet logged, offered as an entry (#783). */
+export type Proposal = FeedEvent & { overlapping: boolean };
+
+export interface PositionedProposal {
+  proposal: Proposal;
+  top: number;
+  height: number;
   lane: number;
   lanes: number;
 }
@@ -74,7 +87,29 @@ export function useCalendar(weekStartsOn = 1, byDay = false) {
       }),
   });
 
+  /* The calendar feed's events, beside the entries. Their own query, so a
+     slow feed never holds the grid back; not kept across a week change,
+     since last week's meetings would be drawn on this week's days. */
+  const feed = useQuery({
+    queryKey: keys.feedEvents(
+      weekStart.toISOString(),
+      weekEnd.toISOString(),
+      tz,
+    ),
+    queryFn: () =>
+      api.feedEvents({
+        from: weekStart.toISOString(),
+        to: weekEnd.toISOString(),
+        tz,
+      }),
+  });
+
   const served = useMemo(() => {
+    const proposals = markProposals(
+      feed.data?.events ?? [],
+      (data?.days ?? []).flatMap((d) => d.entries),
+      appNow(),
+    );
     const byDate = new Map((data?.days ?? []).map((d) => [d.date, d]));
     return Array.from({ length: 7 }, (_, i) => {
       const at = i === 0 ? weekStart : startOfLocalDayOffset(weekStart, tz, -i);
@@ -95,9 +130,13 @@ export function useCalendar(weekStartsOn = 1, byDay = false) {
          all seven to the busiest day's range, and a 03:00 entry or work past
          midnight would then fall outside it. A week is a bill: an hour that
          is hard to find goes unbilled. */
+      const offered = proposals.filter(
+        (p) => new Date(p.startedAt) < next && new Date(p.endedAt) > at,
+      );
       const [from, to] = byDay
-        ? workedWindow(day.entries, at, next)
+        ? workedWindow([...day.entries, ...offered], at, next)
         : [at, next];
+      const laid = layout(day.entries, offered, from, to);
 
       return {
         at,
@@ -107,10 +146,11 @@ export function useCalendar(weekStartsOn = 1, byDay = false) {
         from,
         to,
         ...day,
-        positioned: position(day.entries, from, to),
+        positioned: laid.entries,
+        proposals: laid.proposals,
       };
     });
-  }, [data, weekStart, byDay]);
+  }, [data, feed.data, weekStart, byDay]);
 
   /* The server counts only stopped time; a running entry's part of each day
      is predicted here, to the same now `/stats` reads. */
@@ -162,6 +202,9 @@ export function useCalendar(weekStartsOn = 1, byDay = false) {
     isLoading,
     isError,
     error,
+    /** The calendar feed, if one is saved: `failed` with its reason when
+        it couldn't be read. */
+    feed: feed.data,
     /** A week has arrived, this one or (while it loads) the last. */
     loaded: data !== undefined,
     /* Whether the period on screen contains today, which is what the "Today" /
@@ -207,7 +250,7 @@ const EMPTY_WINDOW = [7, 19] as const;
  * dock's would be the one nobody notices is wrong.
  */
 export function workedWindow(
-  entries: TimeEntry[],
+  entries: { startedAt: string; endedAt: string | null }[],
   dayStart: Date,
   dayEnd: Date,
 ): [Date, Date] {
@@ -261,21 +304,39 @@ export function position(
   dayStart: Date,
   dayEnd: Date,
 ): PositionedEntry[] {
-  const placed: PositionedEntry[] = [];
+  return layout(entries, [], dayStart, dayEnd).entries;
+}
 
-  for (const entry of entries) {
+/**
+ * Entries and proposals in one column. A proposal takes a lane as an entry
+ * does, so one overlapping an entry sits beside it with its title readable.
+ */
+export function layout(
+  entries: TimeEntry[],
+  proposals: Proposal[],
+  dayStart: Date,
+  dayEnd: Date,
+): { entries: PositionedEntry[]; proposals: PositionedProposal[] } {
+  const at = (start: string, end: Date) => ({
+    ...placement(new Date(start), end, dayStart, dayEnd),
+    lane: 0,
+    lanes: 1,
+  });
+  const placed = entries.map((entry) => ({
+    entry,
     // A running entry draws up to now; it has no end yet.
-    const end = entry.endedAt ? new Date(entry.endedAt) : new Date();
-    placed.push({
-      entry,
-      ...placement(new Date(entry.startedAt), end, dayStart, dayEnd),
-      lane: 0,
-      lanes: 1,
-    });
-  }
+    ...at(
+      entry.startedAt,
+      entry.endedAt ? new Date(entry.endedAt) : new Date(),
+    ),
+  }));
+  const offered = proposals.map((proposal) => ({
+    proposal,
+    ...at(proposal.startedAt, new Date(proposal.endedAt)),
+  }));
 
-  assignLanes(placed);
-  return placed;
+  assignLanes([...placed, ...offered]);
+  return { entries: placed, proposals: offered };
 }
 
 /**
@@ -311,10 +372,12 @@ export function placement(
  * it renders at half width against empty space, reading as though something
  * is there to avoid.
  */
-function assignLanes(placed: PositionedEntry[]) {
+function assignLanes(
+  placed: { top: number; height: number; lane: number; lanes: number }[],
+) {
   const sorted = [...placed].sort((a, b) => a.top - b.top);
 
-  let cluster: PositionedEntry[] = [];
+  let cluster: typeof placed = [];
   let laneEnds: number[] = [];
   /* The cluster's furthest end, not the previous block's: B can end before A
      does, and C starting after B still overlaps A. */
