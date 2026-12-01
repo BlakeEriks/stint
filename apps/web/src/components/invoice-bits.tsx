@@ -57,7 +57,7 @@ export function StatusBadge({ status }: { status: InvoiceStatus }) {
 }
 
 /** New invoice with a client and period filled in, as `linkedDraft`
- *  (`invoice-new.tsx`) reads it. */
+ *  (`invoice-draft.ts`) reads it. */
 export function newInvoiceHref(d: {
   clientId: string;
   periodStart: string;
