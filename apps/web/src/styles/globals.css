@@ -71,6 +71,13 @@
     outline: 2px solid var(--border-focus);
     outline-offset: 2px;
   }
+
+  /* Tailwind 4's preflight sets buttons to `cursor: default`; a press shows
+     the pointer whether it is a link or a button. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* ── A row leaving a list ──────────────────────────────────────────
