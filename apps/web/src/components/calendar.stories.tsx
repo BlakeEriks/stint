@@ -767,3 +767,21 @@ export const FeedFailed: Story = {
     ).toBeGreaterThan(0);
   },
 };
+
+/** The request for the feed's events failing says so too, rather than
+    reading as a week with no meetings. */
+export const FeedRequestFailed: Story = {
+  ...desktop,
+  parameters: {
+    ...account(withFeed(['sync', 'Acme weekly sync', '02:00', '02:45'])),
+    ...failing('feedEvents'),
+  },
+  play: async ({ canvasElement }) => {
+    const page = await calendar(canvasElement);
+    await expect(
+      await page.findByText(
+        /Couldn’t read your calendar feed: it didn’t load. Entries are unaffected./,
+      ),
+    ).toBeVisible();
+  },
+};

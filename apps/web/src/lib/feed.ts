@@ -96,7 +96,7 @@ async function readFeed(link: string): Promise<string> {
       throw new FeedUnreadable(`${host} answered ${res.status}`);
     }
     try {
-      return await text(res);
+      return await text(res, host);
     } catch (err) {
       throw failure(err, host);
     }
@@ -133,8 +133,8 @@ async function resolve(host: string): Promise<string> {
   else {
     try {
       addresses = await resolver()(bare);
-    } catch (err) {
-      throw failure(err, host);
+    } catch {
+      throw unreachable(host);
     }
   }
   // Every address a name gives must be public, or a retry could pick one.
@@ -144,50 +144,39 @@ async function resolve(host: string): Promise<string> {
   return first;
 }
 
-/** What DNS, a socket or TLS says when a host can't be reached. */
-const UNREACHABLE = new Set([
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'ENODATA',
-  'ECONNREFUSED',
-  'ECONNRESET',
-  'ECONNABORTED',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'ETIMEDOUT',
-  'EPIPE',
-  'EPROTO',
-  'CERT_HAS_EXPIRED',
-  'DEPTH_ZERO_SELF_SIGNED_CERT',
-  'SELF_SIGNED_CERT_IN_CHAIN',
-  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
-  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-  'ERR_TLS_CERT_ALTNAME_INVALID',
-]);
-
-/** A network failure, said; anything else is a bug and rethrown. */
+/** A timeout's own failure, said; anything else is a bug and rethrown. */
 function failure(err: unknown, host: string): unknown {
   if (err instanceof FeedUnreadable) return err;
-  const name = (err as { name?: string })?.name;
-  if (name === 'TimeoutError' || name === 'AbortError')
+  if (timedOut(err))
     return new FeedUnreadable(`${host} didn’t answer in 10 seconds`);
-  const code = (err as { code?: unknown })?.code;
-  if (typeof code === 'string' && UNREACHABLE.has(code))
-    return new FeedUnreadable(`${host} couldn’t be reached`);
   return err;
 }
 
-async function text(res: Response): Promise<string> {
+const timedOut = (err: unknown) => {
+  const name = (err as { name?: string })?.name;
+  return name === 'TimeoutError' || name === 'AbortError';
+};
+
+/* Thrown where the network answers: DNS, the socket and the body. */
+const unreachable = (host: string) =>
+  new FeedUnreadable(`${host} couldn’t be reached`);
+
+async function text(res: Response, host: string): Promise<string> {
   if (Number(res.headers.get('content-length')) > LIMIT_BYTES) {
     await res.body?.cancel();
     throw new FeedUnreadable('it’s over 5 MB');
   }
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of res.body ?? []) {
-    size += chunk.byteLength;
-    if (size > LIMIT_BYTES) throw new FeedUnreadable('it’s over 5 MB');
-    chunks.push(chunk);
+  try {
+    for await (const chunk of res.body ?? []) {
+      size += chunk.byteLength;
+      if (size > LIMIT_BYTES) throw new FeedUnreadable('it’s over 5 MB');
+      chunks.push(chunk);
+    }
+  } catch (err) {
+    if (err instanceof FeedUnreadable || timedOut(err)) throw err;
+    throw unreachable(host);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -242,6 +231,8 @@ const get: Transport = (url, address, signal) =>
         );
       },
     );
-    req.on('error', fail);
+    req.on('error', (err) =>
+      fail(timedOut(err) ? err : unreachable(url.hostname)),
+    );
     req.end();
   });

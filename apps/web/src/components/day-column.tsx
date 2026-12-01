@@ -549,7 +549,6 @@ function blockBody(
     <span className="block h-full overflow-hidden">
       <span className="block truncate type-support leading-tight text-primary">
         {name}
-        {/* The mark is for the eye; a screen reader hears the words. */}
         {fromCalendar ? (
           <>
             <span

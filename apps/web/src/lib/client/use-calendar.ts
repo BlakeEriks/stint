@@ -203,8 +203,10 @@ export function useCalendar(weekStartsOn = 1, byDay = false) {
     isError,
     error,
     /** The calendar feed, if one is saved: `failed` with its reason when
-        it couldn't be read. */
-    feed: feed.data,
+        it couldn't be read, or when Stint couldn't be asked. */
+    feed: feed.isError
+      ? { status: 'failed' as const, reason: 'it didn’t load', events: [] }
+      : feed.data,
     /** A week has arrived, this one or (while it loads) the last. */
     loaded: data !== undefined,
     /* Whether the period on screen contains today, which is what the "Today" /
