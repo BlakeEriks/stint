@@ -30,6 +30,7 @@ const entry = (over: Partial<TimeEntry> = {}): TimeEntry => ({
   durationSeconds: null,
   durationOk: false,
   invoicedElsewhere: false,
+  calendarEvent: null,
   rateOverride: null,
   invoiceId: null,
   ...over,

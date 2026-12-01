@@ -576,3 +576,97 @@ export const RevokeRefused: Story = {
     ).toBeVisible();
   },
 };
+
+/** The calendar feed's section, found by its heading. */
+const feedSection = async (canvasElement: HTMLElement) =>
+  within(
+    (
+      await within(canvasElement).findByRole('heading', {
+        name: 'Calendar feed',
+      })
+    ).closest('section') as HTMLElement,
+  );
+
+/** A pasted link is read before it's saved; saved, it shows by its host
+    alone. */
+export const CalendarFeedSave: Story = {
+  ...desktop,
+  play: async ({ canvasElement }) => {
+    const feed = await feedSection(canvasElement);
+    await userEvent.type(
+      feed.getByLabelText('Feed link'),
+      'webcal://calendar.google.com/calendar/ical/secret/basic.ics',
+    );
+    await userEvent.click(feed.getByRole('button', { name: 'Save link' }));
+    await expect(await feed.findByText('calendar.google.com')).toBeVisible();
+    await expect(feed.queryByText(/basic\.ics/)).toBeNull();
+  },
+};
+
+/** While the server reads the link, the button says so. */
+export const CalendarFeedChecking: Story = {
+  ...desktop,
+  parameters: stalled('saveCalendarFeed'),
+  play: async ({ canvasElement }) => {
+    const feed = await feedSection(canvasElement);
+    await userEvent.type(
+      feed.getByLabelText('Feed link'),
+      'https://calendar.google.com/x.ics',
+    );
+    await userEvent.click(feed.getByRole('button', { name: 'Save link' }));
+    await expect(
+      await feed.findByRole('button', { name: 'Checking…' }),
+    ).toBeDisabled();
+  },
+};
+
+/** A link that can't be read is refused under the field, which keeps it. */
+export const CalendarFeedRefused: Story = {
+  ...desktop,
+  play: async ({ canvasElement }) => {
+    const feed = await feedSection(canvasElement);
+    const field = feed.getByLabelText('Feed link');
+    await userEvent.type(field, 'https://intranet.local/cal.ics');
+    await userEvent.click(feed.getByRole('button', { name: 'Save link' }));
+    await expect(
+      await feed.findByText(
+        'Couldn’t read that link: it points at a private address. Nothing was saved.',
+      ),
+    ).toBeVisible();
+    await expect(field).toHaveValue('https://intranet.local/cal.ics');
+  },
+};
+
+/** Saved: its host and date, to replace or remove. */
+export const CalendarFeedSaved: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    db.calendarFeed = {
+      host: 'calendar.google.com',
+      savedAt: db.now.toISOString(),
+      events: [],
+      failure: null,
+    };
+  }),
+  play: async ({ canvasElement }) => {
+    const feed = await feedSection(canvasElement);
+    await expect(await feed.findByText('calendar.google.com')).toBeVisible();
+    await expect(feed.getByText(/^Saved /)).toBeVisible();
+    await userEvent.click(feed.getByRole('button', { name: 'Remove' }));
+    await expect(await feed.findByLabelText('Feed link')).toBeVisible();
+  },
+};
+
+/** A feed that can't be loaded says so in its section; the rest of the
+    page works. */
+export const CalendarFeedFailed: Story = {
+  ...desktop,
+  parameters: failing('calendarFeed'),
+  play: async ({ canvasElement }) => {
+    const feed = await feedSection(canvasElement);
+    await expect(
+      await feed.findByText('Couldn’t load your calendar feed. Try again.'),
+    ).toBeVisible();
+    await expect(feed.queryByLabelText('Feed link')).toBeNull();
+  },
+};

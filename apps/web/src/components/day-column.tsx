@@ -12,7 +12,12 @@ import {
   hourStep,
 } from '@stint/core';
 import { type } from '@stint/design-tokens';
-import { placement, type PositionedEntry } from '@/lib/client/use-calendar';
+import {
+  placement,
+  type PositionedEntry,
+  type PositionedProposal,
+  type Proposal,
+} from '@/lib/client/use-calendar';
 import type { useEntryDrag, DragMode } from '@/lib/client/use-entry-drag';
 import type { TimeEntry } from '@/lib/client/api';
 import { timeZone as tz } from '@/lib/client/use-timer';
@@ -105,6 +110,8 @@ export function DayColumn({
   drag,
   onEdit,
   onCreate,
+  proposals = [],
+  onPropose,
   children,
 }: {
   positioned: PositionedEntry[];
@@ -120,6 +127,9 @@ export function DayColumn({
   drag: DragApi;
   onEdit: (entry: TimeEntry) => void;
   onCreate: (startedAt: Date, endedAt: Date) => void;
+  /** Calendar-feed events not yet logged, laned with the entries. */
+  proposals?: PositionedProposal[];
+  onPropose?: (proposal: Proposal) => void;
   /** Drawn over the entries, like the dock's now-line. */
   children?: ReactNode;
 }) {
@@ -186,6 +196,14 @@ export function DayColumn({
           drag={drag}
           onEdit={onEdit}
           pending={pending.has(item.entry.id)}
+        />
+      ))}
+
+      {proposals.map((item) => (
+        <ProposalBlock
+          key={item.proposal.key}
+          item={item}
+          onPress={() => onPropose?.(item.proposal)}
         />
       ))}
 
@@ -402,6 +420,7 @@ function EntryBlock({
     name,
     height,
     live ? range : formatCompact(entry.durationSeconds ?? 0),
+    Boolean(entry.calendarEvent),
   );
 
   /* A running entry is not a button. `EntryDialog` refuses one by design —
@@ -466,12 +485,82 @@ function EntryBlock({
   );
 }
 
-/** A block's name, and under it `detail` when the block is tall enough. */
-function blockBody(name: string, height: number, detail: string) {
+/**
+ * A calendar-feed event, offered as an entry: dashed and unfilled, so it
+ * never reads as logged time. Pressing it opens Add filled from it; nothing
+ * is written until she saves (Constitution I). One overlapping an entry says
+ * so in `--warning`, since logging it may bill the same hour twice.
+ */
+function ProposalBlock({
+  item,
+  onPress,
+}: {
+  item: PositionedProposal;
+  onPress: () => void;
+}) {
+  const { proposal, top, height, lane, lanes } = item;
+  const title = proposal.title || 'Untitled';
+  const range = `${time(proposal.startedAt)}–${time(proposal.endedAt)}`;
+  return (
+    <button
+      type="button"
+      data-proposal
+      title={`Log ${title} · ${range}`}
+      /* Not the column's: a press here is this block's, never a draw. */
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onPress();
+      }}
+      className={`absolute cursor-pointer overflow-hidden rounded-[5px] border border-dashed px-1.5 py-0.5 text-left hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-edge-focus focus-visible:outline-none ${
+        proposal.overlapping ? 'border-warning' : 'border-edge-control'
+      }`}
+      style={{
+        ...edges({ top, height }),
+        left: `${(lane / lanes) * 100}%`,
+        width: `${(1 / lanes) * 100}%`,
+      }}
+    >
+      <span className="sr-only">Log from your calendar:</span>{' '}
+      <span className="block truncate type-support leading-tight text-muted">
+        {title}
+      </span>{' '}
+      {height > 0.045 ? (
+        <span
+          className={`block truncate type-meta ${proposal.overlapping ? 'text-warning' : 'text-subtle'}`}
+        >
+          {proposal.overlapping ? 'Overlaps an entry' : range}
+        </span>
+      ) : null}
+      <span className="sr-only">{`${range}${proposal.overlapping ? ', overlaps an entry' : ''}`}</span>
+    </button>
+  );
+}
+
+/** A block's name, and under it `detail` when the block is tall enough. An
+    entry made from a calendar event carries ◷ after its name. */
+function blockBody(
+  name: string,
+  height: number,
+  detail: string,
+  fromCalendar = false,
+) {
   return (
     <span className="block h-full overflow-hidden">
       <span className="block truncate type-support leading-tight text-primary">
         {name}
+        {fromCalendar ? (
+          <>
+            <span
+              aria-hidden
+              title="From your calendar"
+              className="text-subtle"
+            >
+              {' ◷'}
+            </span>
+            <span className="sr-only">from your calendar</span>
+          </>
+        ) : null}
       </span>{' '}
       {height > 0.045 ? (
         <span className="block truncate type-meta text-subtle">{detail}</span>

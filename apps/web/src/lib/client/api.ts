@@ -445,6 +445,19 @@ export const api = {
   connectedApps: () =>
     request<{ apps: ConnectedApp[] }>('GET', '/connected-apps'),
 
+  calendarFeed: () => request<schema.CalendarFeed>('GET', '/calendar-feed'),
+
+  saveCalendarFeed: (url: string) =>
+    request<schema.CalendarFeed>('PUT', '/calendar-feed', { url }),
+
+  removeCalendarFeed: () =>
+    request<schema.CalendarFeed>('DELETE', '/calendar-feed'),
+
+  feedEvents: (params: { from: string; to: string; tz: string }) => {
+    const q = new URLSearchParams(params);
+    return request<schema.FeedEvents>('GET', `/calendar-feed/events?${q}`);
+  },
+
   revokeConnectedApp: (clientId: string) =>
     request<void>('DELETE', `/connected-apps/${clientId}`),
 

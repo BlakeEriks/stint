@@ -339,6 +339,12 @@ function withDuration(entry: TimeEntry): TimeEntry {
   };
 }
 
+/** The saved feed as the route shows it: never the link. */
+function shownFeed() {
+  const feed = getDb().calendarFeed;
+  return feed ? { host: feed.host, savedAt: feed.savedAt } : null;
+}
+
 /** `lib/import.ts`'s `readImport`, against the fake account. */
 async function importPreview(
   request: Request,
@@ -429,6 +435,7 @@ export const handlers = {
       durationSeconds: null,
       durationOk: false,
       invoicedElsewhere: false,
+      calendarEvent: null,
     };
     db.entries.push(entry);
     return ok(schema.TimeEntry, entry, 201);
@@ -505,7 +512,7 @@ export const handlers = {
     const db = getDb();
     const input = await body<
       Pick<TimeEntry, 'id' | 'taskName' | 'startedAt' | 'endedAt'> &
-        Partial<Pick<TimeEntry, 'projectId' | 'isBillable'>>
+        Partial<Pick<TimeEntry, 'projectId' | 'isBillable' | 'calendarEvent'>>
     >(request);
     const existing = byId(db.entries, input.id);
     if (existing) return ok(schema.TimeEntry, existing);
@@ -513,6 +520,7 @@ export const handlers = {
       projectId: null,
       isBillable: billableDefault(db, input.projectId),
       ...input,
+      calendarEvent: input.calendarEvent ?? null,
       rateOverride: null,
       invoiceId: null,
       durationSeconds: null,
@@ -1016,6 +1024,61 @@ export const handlers = {
     ok(envelopes.connectedApps, { apps: getDb().connectedApps }),
   ),
 
+  calendarFeed: http.get(`${API}/calendar-feed`, () =>
+    ok(schema.CalendarFeed, { feed: shownFeed() }),
+  ),
+
+  /* The route reads the link before saving it. Here a host that can't be
+     public stands for every refusal, and any other reads as a calendar of
+     the events already in the fake account's feed, if any. */
+  saveCalendarFeed: http.put(`${API}/calendar-feed`, async ({ request }) => {
+    const input = await parse(request, schema.SaveCalendarFeed);
+    if (input instanceof Response) return input;
+    const host = new URL(input.url.replace(/^webcal:/i, 'https:')).hostname;
+    if (/^(localhost|\d+\.\d+\.\d+\.\d+)$|\.(local|internal)$/.test(host))
+      return fail(
+        'FEED_UNREADABLE',
+        'Couldn’t read that link: it points at a private address. Nothing was saved.',
+      );
+    const db = getDb();
+    db.calendarFeed = {
+      events: [],
+      failure: null,
+      ...db.calendarFeed,
+      host,
+      savedAt: db.now.toISOString(),
+    };
+    return ok(schema.CalendarFeed, { feed: shownFeed() });
+  }),
+
+  removeCalendarFeed: http.delete(`${API}/calendar-feed`, () => {
+    getDb().calendarFeed = null;
+    return ok(schema.CalendarFeed, { feed: null });
+  }),
+
+  feedEvents: http.get(`${API}/calendar-feed/events`, ({ request }) => {
+    const feed = getDb().calendarFeed;
+    const q = query(request);
+    const [from, to] = [q.get('from') ?? '', q.get('to') ?? ''];
+    if (!feed)
+      return ok(schema.FeedEvents, {
+        status: 'none',
+        reason: null,
+        events: [],
+      });
+    if (feed.failure)
+      return ok(schema.FeedEvents, {
+        status: 'failed',
+        reason: feed.failure,
+        events: [],
+      });
+    return ok(schema.FeedEvents, {
+      status: 'ok',
+      reason: null,
+      events: feed.events.filter((e) => e.endedAt > from && e.startedAt < to),
+    });
+  }),
+
   revokeConnectedApp: http.delete(
     `${API}/connected-apps/:clientId`,
     ({ params }) => {
@@ -1186,6 +1249,7 @@ export const handlers = {
           durationSeconds: null,
           durationOk: false,
           invoicedElsewhere: r.invoicedElsewhere,
+          calendarEvent: null,
         }),
       );
       written += 1;

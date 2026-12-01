@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
   formatCompact,
@@ -83,7 +84,7 @@ export function Calendar() {
   const loaded = [week, projects, clients, allProjects] as const;
   const ready = useLoaded(...loaded);
 
-  const { drag, edit, create, dialog } = useEntryEditor(
+  const { drag, edit, create, propose, dialog } = useEntryEditor(
     projects.data?.projects ?? [],
   );
 
@@ -222,6 +223,8 @@ export function Calendar() {
                         drag={drag}
                         onEdit={edit}
                         onCreate={create}
+                        proposals={day.proposals}
+                        onPropose={propose}
                       />
                     ))}
                   </div>
@@ -229,10 +232,18 @@ export function Calendar() {
 
                 {/* Keyed to what is on screen — the day in day view, the week
               otherwise — so it never names a color that is not showing. */}
-                <Legend days={cal.days} clientByProject={clientByProject} />
+                <Legend
+                  days={cal.days}
+                  clientByProject={clientByProject}
+                  proposals={cal.days.some((d) => d.proposals.length > 0)}
+                />
               </div>
 
               <CalendarStatus
+                feedFailed={
+                  cal.feed?.status === 'failed' ? cal.feed.reason : null
+                }
+                feedNotLoaded={cal.feedNotLoaded}
                 isError={cal.isError}
                 visibleSeconds={cal.visibleSeconds}
                 byDay={byDay}
@@ -377,15 +388,43 @@ function useScrollToFirstEntry(
 /** The line under the grid: a failed week, then emptiness. A rejected action
     is the mutation notice's to explain. */
 function CalendarStatus({
+  feedFailed,
+  feedNotLoaded,
   isError,
   visibleSeconds,
   byDay,
 }: {
+  /** Why the calendar feed couldn't be read, when it couldn't. */
+  feedFailed: string | null;
+  /** A saved feed's events didn't load; the link isn't to blame. */
+  feedNotLoaded: boolean;
   isError: boolean;
   visibleSeconds: number;
   byDay: boolean;
 }) {
   const muted = 'px-4 pt-3 type-support text-subtle sm:px-6';
+  /* First: a feed that fails silently reads as a week with no meetings, and
+     they go unbilled. */
+  if (feedFailed !== null) {
+    return (
+      <p className={muted}>
+        Couldn’t read your calendar feed: {feedFailed}. Entries are unaffected.{' '}
+        <Link
+          href="/settings"
+          className="text-strong underline underline-offset-2"
+        >
+          Check the link in Settings
+        </Link>
+      </p>
+    );
+  }
+  if (feedNotLoaded) {
+    return (
+      <p className={muted}>
+        Couldn’t load your calendar’s meetings. Entries are unaffected.
+      </p>
+    );
+  }
   /* A later week that failed: the grid is still drawn and correct, it just
      has nothing in it. Neutral — a failed fetch is a condition, not a rejected
      action. */
@@ -409,8 +448,11 @@ function CalendarStatus({
 function Legend({
   days,
   clientByProject,
+  proposals,
 }: {
   days: { positioned: PositionedEntry[] }[];
+  /** Calendar-feed events show, so the dashed block is named. */
+  proposals: boolean;
   clientByProject: Map<
     string,
     { id: string; name: string; color: string | null }
@@ -424,7 +466,7 @@ function Legend({
   );
   /* With nothing to name, the row holds only the hint, so it shows only
      where the hint does. */
-  const empty = clients.length === 0 && !noClient;
+  const empty = clients.length === 0 && !noClient && !proposals;
 
   return (
     <div
@@ -438,6 +480,7 @@ function Legend({
         />
       ))}
       {noClient ? <LegendItem label="No client" /> : null}
+      {proposals ? <LegendItem dashed label="From your calendar" /> : null}
       {/* Nothing else says the grid zooms. Only where a pointer can scroll:
           a touchscreen pinches, which needs no telling. */}
       <span className="ml-auto hidden items-center gap-1.5 type-support text-muted pointer-fine:flex">
@@ -456,13 +499,26 @@ function Legend({
  * own. `use-project-colors.ts` refuses the same shared gray for the same
  * reason.
  */
-function LegendItem({ color, label }: { color?: string; label: string }) {
+function LegendItem({
+  color,
+  dashed = false,
+  label,
+}: {
+  color?: string;
+  /** A calendar-feed proposal's swatch, dashed as its block is. */
+  dashed?: boolean;
+  label: string;
+}) {
   return (
     <span className="flex items-center gap-1.5 type-support text-muted">
       <span
         aria-hidden
         className={`size-2 flex-none rounded-[2px] ${
-          color ? '' : 'border border-edge-default'
+          dashed
+            ? 'border border-dashed border-edge-control'
+            : color
+              ? ''
+              : 'border border-edge-default'
         }`}
         style={color ? { backgroundColor: color } : undefined}
       />

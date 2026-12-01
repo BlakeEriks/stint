@@ -142,6 +142,7 @@ export function timerPresses(
     durationSeconds: null,
     durationOk: false,
     invoicedElsewhere: false,
+    calendarEvent: null,
     rateOverride: null,
     invoiceId: null,
   });

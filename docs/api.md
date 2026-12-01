@@ -53,7 +53,7 @@ written.
 |---|---|---|
 | `GET` | `/entries` | `?from&to&projectId&clientId&limit` (1–500, default 200), newest first. **`projectId=none`** returns entries with no project, the ones the inbox surfaces. A running entry's `durationSeconds` is its length at the response, not null; `endedAt: null` is what marks it running. |
 | `GET` | `/entries/:id` | |
-| `POST` | `/entries` | Manual entry. `id` is client-supplied (UUIDv7) so a retry is idempotent. Always complete — `endedAt` required, and `422 VALIDATION_FAILED` if it is at or before `startedAt`. **`isBillable` omitted takes the project's billable default**, and is billable with no project. |
+| `POST` | `/entries` | Manual entry. `id` is client-supplied (UUIDv7) so a retry is idempotent. Always complete — `endedAt` required, and `422 VALIDATION_FAILED` if it is at or before `startedAt`. **`isBillable` omitted takes the project's billable default**, and is billable with no project. `calendarEvent`, optional, is the calendar-feed occurrence it logs ([Calendar feed](#calendar-feed)). |
 | `PATCH` | `/entries/:id` | **`409 ENTRY_LOCKED`** for a change to an entry billed on a non-draft invoice, except its `taskName`, and **`409 ENTRY_ALREADY_INVOICED`** for `invoicedElsewhere: true` on an entry on an invoice (`409 TIMER_ALREADY_RUNNING` on a running one). Returns `409 TIMER_ALREADY_RUNNING` if clearing `endedAt` would reopen this entry while another timer runs, and `422 VALIDATION_FAILED` if the patch would leave `endedAt` at or before `startedAt`. A `startedAt` outside the period of the draft holding the entry lets go of it ([`draft_id`](data-model.md#time_entries)). `?include` returns `{ entry, included }` instead of the entry ([Including what a write changed](#including-what-a-write-changed)). |
 | `DELETE` | `/entries/:id` | Same lock applies. |
 | `POST` | `/entries/task-names/rename` | `{ from, to, projectId? }`; `422 VALIDATION_FAILED` if either name is blank. Renames every entry named `from`, matched **case-insensitively**, billed entries included, since the lock spares `taskName`. Returns `{ renamed }`, the count changed. An entry already named exactly `to` is not counted, so a retry returns `0`. **`projectId` filters here**, unlike on `GET /entries/task-names`, where it ranks. Backed by the `rename_task_name` SQL function. |
@@ -436,6 +436,20 @@ holds them; these call its grants API with the caller's token.
 | `GET` | `/connected-apps` | `{ apps: [{ clientId, name, grantedAt }] }` |
 | `DELETE` | `/connected-apps/:clientId` | `204`. The app's tokens are refused from its next request. `404 ENTRY_NOT_FOUND` for an app the user hasn't approved. |
 
+## Calendar feed
+
+A calendar's read-only iCal link, whose timed events Week offers as entries
+(`apps/web/src/lib/feed.ts`). The server fetches it, so every hop of a read
+must resolve to a public address, and a read gives up past 10 seconds, 5 MB
+or 5 redirects.
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/calendar-feed` | `{ feed: { host, savedAt } \| null }`. Never the link. |
+| `PUT` | `/calendar-feed` | `{ url }`, `https://` or `webcal://`. Reads the link first, and saves it, replacing any, only if it reads as a calendar: `422 FEED_UNREADABLE` says why not. Returns what `GET` does. |
+| `DELETE` | `/calendar-feed` | `{ feed: null }`. Entries made from it keep their `calendarEvent`. |
+| `GET` | `/calendar-feed/events` | `?from&to&tz`. `{ status, reason, events: [{ key, title, startedAt, endedAt }] }`, read now: `none` with no feed, `failed` with `reason` when it can't be read. Timed occurrences only, recurrences expanded, less cancelled ones and those declined by the caller's sign-in email. A time with no zone reads in `tz`. An entry created with `calendarEvent: key` remembers the occurrence. |
+
 ## `/api/mcp`
 
 `/api/mcp`, outside `/api/v1`, is a stateless Streamable HTTP MCP server. It never pushes, so `GET`
@@ -512,6 +526,7 @@ the fence covers what it guards against.
 | `INVALID_PERIOD` | 400 | |
 | `UNAUTHORIZED` | 401 | |
 | `IMPORT_FILE_UNRECOGNIZED` | 422 | Not a Toggl export, or a row in it cannot be read; `message` names the line. |
+| `FEED_UNREADABLE` | 422 | A calendar feed link that can't be read, isn't a calendar, or points at a private address; `message` says which. Nothing was saved. |
 | `ALREADY_SUBSCRIBED` | 409 | Checkout for a user already paid. |
 | `NOT_SUBSCRIBED` | 409 | The portal for a user with no Stripe customer. |
 | `CHECKOUT_NOT_FOUND` | 404 | No such Checkout session for this user. |

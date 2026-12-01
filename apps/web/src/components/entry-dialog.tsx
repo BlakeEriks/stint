@@ -57,8 +57,14 @@ export type Opens =
   | { existing: TimeEntry; seed?: never }
   | {
       existing?: undefined;
-      /** From where it was drawn or clicked on a grid. */
-      seed: { startedAt: string; endedAt: string };
+      /** From where it was drawn or clicked on a grid, or a calendar-feed
+          proposal, which names the task and the event it logs. */
+      seed: {
+        startedAt: string;
+        endedAt: string;
+        taskName?: string;
+        calendarEvent?: string;
+      };
     };
 
 /**
@@ -239,7 +245,11 @@ export function EntryDialog({
         <DialogHeader>
           <DialogTitle>{existing ? 'Edit entry' : 'Add entry'}</DialogTitle>
           <DialogDescription>
-            {description(locked, billedOn.data?.invoiceNumber)}
+            {description(
+              locked,
+              billedOn.data?.invoiceNumber,
+              seed?.calendarEvent !== undefined,
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -248,7 +258,11 @@ export function EntryDialog({
             e.preventDefault();
             setError(null);
             if (existing) return save.mutate();
-            create.mutate({ id: uuidv7(), ...body() });
+            create.mutate({
+              id: uuidv7(),
+              ...body(),
+              ...(seed?.calendarEvent && { calendarEvent: seed.calendarEvent }),
+            });
             onOpenChange(false);
           }}
           className="flex flex-col gap-4"
@@ -362,7 +376,7 @@ function opening({ existing, seed }: Opens, tz: string): Draft {
   // A running entry never opens here; its end would be now.
   const endedAt = new Date(opened.endedAt ?? Date.now());
   return {
-    taskName: existing?.taskName ?? '',
+    taskName: existing?.taskName ?? seed?.taskName ?? '',
     projectId: existing?.projectId ?? null,
     date: localDateKey(startedAt, tz),
     start: localTimeKey(startedAt, tz),
@@ -388,9 +402,16 @@ function draftInstants({ date, start, end }: Draft, tz: string) {
   return { startedAt, endedAt };
 }
 
-function description(locked: boolean, invoiceNumber: string | undefined) {
+function description(
+  locked: boolean,
+  invoiceNumber: string | undefined,
+  fromCalendar: boolean,
+) {
   if (locked)
     return `This entry is billed on ${invoiceNumber ?? 'an issued invoice'}, so only its task can change. Void the invoice to change the rest.`;
+  // The client is never guessed from a meeting: she picks it.
+  if (fromCalendar)
+    return 'From your calendar. Pick the project it’s billed to.';
   return 'Times are in your local time zone. An end before the start counts as overnight.';
 }
 
