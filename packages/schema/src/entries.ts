@@ -22,6 +22,9 @@ export const TimeEntry = z.object({
   durationOk: z.boolean().default(false),
   /** Billed from another tool: earned, and never unbilled or invoiced here. */
   invoicedElsewhere: z.boolean().default(false),
+  /** The calendar-feed occurrence it was made from, so the calendar stops
+      offering it (#783). */
+  calendarEvent: z.string().max(1024).nullable().default(null),
 });
 
 /** Manual entry creation. The id is client-supplied so replay is safe. */
@@ -36,6 +39,8 @@ export const CreateTimeEntry = z
      *  project. */
     isBillable: z.boolean().optional(),
     rateOverride: money.nullable().optional(),
+    /** Made from a calendar-feed proposal: that occurrence's key. */
+    calendarEvent: z.string().min(1).max(1024).optional(),
   })
   .refine((e) => new Date(e.endedAt) > new Date(e.startedAt), {
     message: 'endedAt must be after startedAt',
