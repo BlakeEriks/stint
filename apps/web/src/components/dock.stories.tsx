@@ -263,17 +263,7 @@ export const Band: Story = { ...tablet };
 /** Nothing needs the user. */
 export const Clear: Story = {
   ...desktop,
-  parameters: account((db) => {
-    db.invoices = db.invoices.filter(
-      (i) => i.status !== 'draft' && i.status !== 'sent',
-    );
-    for (const e of db.entries) e.durationOk = true;
-    db.entries = db.entries.filter(
-      (e) =>
-        e.projectId !== null &&
-        !['Client call and follow-ups'].includes(e.taskName),
-    );
-  }),
+  parameters: account('clear'),
 };
 
 /** A day with nothing logged yet: the grid is still drawn, so a pointer
