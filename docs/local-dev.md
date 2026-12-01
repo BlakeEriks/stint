@@ -343,7 +343,7 @@ storybook` serves the stories at `localhost:6006` with no stack. They render
 the real components against `src/mocks/`, an in-memory `/api/v1` built from
 one account and parsed by `@stint/schema`, at a pinned instant
 (`src/mocks/time.mts`). A story picks its account with
-`parameters: account('running')` (or `'runningUnrated'`, `'empty'`, or a
+`parameters: account('running')` (or `'runningUnrated'`, `'empty'`, `'clear'`, or a
 function that edits the seeded account), breaks one endpoint with
 `failing('stats')`, or leaves one unanswered with `stalled('deleteInvoice')`
 to show a press still pending. `stalled` sets `parameters.stalls`, so the

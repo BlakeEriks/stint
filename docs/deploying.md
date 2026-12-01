@@ -409,7 +409,8 @@ oldest open, non-draft, not `needs-input` migration PR and labels it
 account from that branch's `scripts/seed-account.mjs` on every push, except
 a PR with a migration that does not hold the database. When the holder's
 migrations change the schema — or migrations land on main — it empties
-`stint-test`, migrates it, and reseeds every open PR but those.
+`stint-test`, migrates it, and reseeds every open PR but those, each from
+its own branch. One it cannot reseed fails the run.
 
 **A PR asks for an account in a named state with a line in its body**:
 `Preview accounts: first-signin`. Each name is a `SEED_SCENARIOS` entry in

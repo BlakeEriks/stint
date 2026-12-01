@@ -139,8 +139,7 @@ invoice, the calendar): it drops the measure and takes the column's width.
 The card keeps its size, so the frame never jolts between screens. The page
 title is the frame's: `Page`'s `title` and `actions` draw `TitleBar`, fixed
 above the scroller at `xl`, pinned from `sm`, scrolling with the page on a
-phone, `type-title`, once. Clients, Invoices and Settings are on it, and
-`under` holds a row the list is narrowed by, as Invoices' filters.
+phone, `type-title`, once. Clients, Invoices and Settings are on it.
 `DetailPage` (an invoice, New invoice, Import) and the error screen keep
 their own heading.
 
@@ -161,7 +160,7 @@ a different order, and the ones that drifted were rebuilt:
 | Need | Use |
 |---|---|
 | The content column | `Page`, `DetailPage` |
-| A list's loading, failure and empty states | `Panel` + `Listing` |
+| A list's loading, failure and empty states | `Listing` |
 | A titled region with its own save state | `Section` + `useAutosave` + `SaveIndicator` |
 | A labeled control | `Field`, `Input`, `inputClass`, `textareaClass`; on a signed-out page, `elevatedInputClass` |
 | What a form still lacks, shown on Save | `useMissing()` (`lib/client/use-missing.ts`) into `Field`'s `error` |
@@ -169,8 +168,8 @@ a different order, and the ones that drifted were rebuilt:
 | A destructive action in a dialog's footer | `ConfirmAction` |
 | A press that takes many records at once and can't come back: Mark sent, Void, Delete draft | `AskFirst` (a button and its `ConfirmDialog`); `ConfirmDialog` alone when something else opens it |
 | A notice about the screen, above it: a condition to see to, or an error | `Notice` |
-| An invoice's status | `StatusBadge` |
-| Money, dates, durations | `Money`, `formatCurrency`, `shortDate` — never `toLocaleString` at the call site |
+| An invoice's status | `StatusBadge` in a list; on its page, the line under the amount |
+| Money, dates, durations | `Money`, `formatCurrency`, `shortDate`, `monthDay` — never `toLocaleString` at the call site |
 | A client's color | `useProjectColors()`, `Swatch` |
 | A rate, with its source | `ProjectRate` |
 | A key to press | `Kbd` |
@@ -189,8 +188,6 @@ anticipation of one.
   at its `Field` and focuses the first (`useMissing()`); the form sets
   `noValidate`, since the browser's bubble never reaches a phone. Save is
   disabled only while its save is pending.
-- **A list filter lives in the URL** (`FilterTabs`), so the view is linkable
-  and Back returns to it.
 - **A render that reads the request or the clock sits behind `Suspense`**,
   or `next build` fails while `next dev` passes: Cache Components
   (`next.config.ts`) prerenders every page. That is awaiting `params` or
@@ -198,14 +195,18 @@ anticipation of one.
   prerender reaches, before any query answers, reads the clock through
   `useNow()`; one behind a query gate may call `appNow()`.
 - **User-visible text follows `docs/voice.md`.**
-- **Every action carries a visible label.** Four exceptions, each with an
-  `aria-label`: a destructive first step, a dense repeating row, the dock's
+- **Every action carries a visible label.** Five exceptions, each named for
+  a screen reader: a destructive first step, a dense repeating row, a phone
+  action row whose secondary actions drop to icons (an invoice's Edit and
+  Download PDF), the dock's
   fold and unfold buttons, the strip being 44px by design, and
   `KeyboardAdd`, the "+" that shows only on keyboard focus because a pointer
   draws on the grid. A glyph is always `aria-hidden`. An `aria-label` holds
   the visible text, in order, so saying what is on screen presses it (WCAG 2.5.3): `Mark paid, STINT-0001`.
 - **A destructive action is quiet until it is the confirm**: a ghost in
-  `text-danger`, then `destructive` naming what goes.
+  `text-danger`, then `destructive` naming what goes. On an invoice's page
+  the first step is a `text-muted` ghost with its word (Delete, Void), since
+  an icon alone didn't read as Void.
   Destructive means it removes something saved; dropping a line from a form
   not yet submitted (a charge on a new invoice) acts at once.
   In a dialog footer the first step is a trash icon alone, pushed away with
