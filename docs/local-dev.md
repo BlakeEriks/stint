@@ -346,7 +346,7 @@ one account and parsed by `@stint/schema`, at a pinned instant
 `parameters: account('running')` (or `'runningUnrated'`, `'empty'`, `'clear'`, or a
 function that edits the seeded account), breaks one endpoint with
 `failing('stats')`, or leaves one unanswered with `stalled('deleteInvoice')`
-to show a press still pending. `stalled` sets `parameters.stalls`, so the
+to show a press still pending. `stalled` sets `parameters.stalled`, so the
 story is judged with that many requests still open instead of waiting on
 them; `stalled('signOut')` holds the Supabase sign-out in
 `src/mocks/supabase.ts` instead. A response that fails its schema, an unhandled API

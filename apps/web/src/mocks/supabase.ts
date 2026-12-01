@@ -3,6 +3,8 @@ import { getDb } from './db';
 /** The auth calls a story can hold pending: `stalled('signOut')`. */
 export const STALLABLE = ['signOut', 'oauth'] as const;
 export type Stallable = (typeof STALLABLE)[number];
+export const isStallable = (key: string): key is Stallable =>
+  (STALLABLE as readonly string[]).includes(key);
 /** Those held pending, as a server that never answers. */
 export const stall = new Set<Stallable>();
 

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { account, running as runningEntry } from '@/mocks/db';
 import { ids } from '@/mocks/fixtures';
 import { expect, userEvent, within } from 'storybook/test';
-import { desktop, phone, tablet } from '@/mocks/screen';
+import { desktop, phone, tablet } from '@/mocks/viewports';
 import { TimerDock } from './timer-dock';
 
 /** The bar under every screen, fed by the shared fake account. */
