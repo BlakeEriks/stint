@@ -173,18 +173,39 @@ jobs:
 
       # A reset deleted every account, so each open PR is reseeded from its
       # own branch's seed, which may carry data this one does not. A
-      # migration PR that is not the holder has no tables to seed into.
+      # migration PR that is not the holder has no tables to seed into, and
+      # a fork's branch is not on origin. The seed runs from its branch's
+      # whole tree, extracted inside the workspace: its imports, such as
+      # packages/core, must be that branch's, not this checkout's, and `pg`
+      # resolves up to the root node_modules. A branch deleted since the
+      # list is skipped, since its PR is closing; any other PR left unseeded
+      # fails the run.
       - name: Reseed the other open PRs
         if: steps.plan.outputs.reset == 'true'
         run: |
-          gh pr list --state open --json number,headRefName,labels,files -q '.[] |
+          gh pr list --state open --json number,headRefName,labels,files,isCrossRepository -q '.[] |
+              select(.isCrossRepository | not) |
               select(any(.labels[]; .name == "ready-for-qa") or
                 all(.files[]; .path | startswith("supabase/migrations/") | not)) |
-              "\(.number) \(.headRefName)"' |
+              "\(.number) \(.headRefName)"' | {
+          failed=""
           while read -r n branch; do
             [ "$n" = "$PR" ] && continue
-            git fetch --quiet --depth 1 origin "$branch" || continue
-            git show FETCH_HEAD:scripts/seed-account.mjs > "scripts/.seed-pr-$n.mjs" || continue
-            bash scripts/preview-seed.sh "$n" "scripts/.seed-pr-$n.mjs" \
-              || echo "::warning::Could not reseed PR #$n — re-run its preview-db check."
+            # Exit 2 is "no such branch"; anything else falls to the fetch.
+            gone=0
+            git ls-remote --exit-code --heads origin "$branch" >/dev/null || gone=$?
+            if [ "$gone" = 2 ]; then
+              echo "::notice::PR #$n's branch is gone; not reseeded."
+              continue
+            fi
+            tree=".seed-pr-$n"
+            if ! { mkdir "$tree" &&
+                   git fetch --quiet --depth 1 origin "$branch" &&
+                   git archive FETCH_HEAD | tar -x -C "$tree" &&
+                   bash scripts/preview-seed.sh "$n" "$tree/scripts/seed-account.mjs"; }; then
+              echo "::error::Could not reseed PR #$n — re-run its preview-db check."
+              failed="$failed #$n"
+            fi
           done
+          [ -z "$failed" ]
+          }
