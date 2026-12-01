@@ -768,8 +768,8 @@ export const FeedFailed: Story = {
   },
 };
 
-/** The request for the feed's events failing says so too, rather than
-    reading as a week with no meetings. */
+/** A saved feed's events that don't load say so, rather than reading as a
+    week with no meetings; the link isn't blamed. */
 export const FeedRequestFailed: Story = {
   ...desktop,
   parameters: {
@@ -780,8 +780,11 @@ export const FeedRequestFailed: Story = {
     const page = await calendar(canvasElement);
     await expect(
       await page.findByText(
-        /Couldn’t read your calendar feed: it didn’t load. Entries are unaffected./,
+        'Couldn’t load your calendar’s meetings. Entries are unaffected.',
       ),
     ).toBeVisible();
+    await expect(
+      page.queryByRole('link', { name: 'Check the link in Settings' }),
+    ).toBeNull();
   },
 };

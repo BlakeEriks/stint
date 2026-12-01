@@ -5297,12 +5297,16 @@ test('a feed link that can’t be read is refused with why, and nothing saved', 
   }
   assert.equal((await pool.query('select 1 from calendar_feeds')).rowCount, 0);
 
-  // A bug isn't a host that can't be reached.
-  answerFeed('broken.test', () => {
-    throw Object.assign(new TypeError('a bug'), {
-      code: 'ERR_INVALID_ARG_TYPE',
-    });
-  });
+  // A bug while reading the body isn't a host that can't be reached.
+  answerFeed(
+    'broken.test',
+    () =>
+      new Response(
+        new ReadableStream({
+          pull: (c) => c.error(new TypeError('a bug')),
+        }),
+      ),
+  );
   const broken = await PUT(
     req('/calendar-feed', { url: 'https://broken.test/x.ics' }),
   );

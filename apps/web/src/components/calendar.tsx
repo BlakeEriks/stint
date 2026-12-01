@@ -243,6 +243,7 @@ export function Calendar() {
                 feedFailed={
                   cal.feed?.status === 'failed' ? cal.feed.reason : null
                 }
+                feedNotLoaded={cal.feedNotLoaded}
                 isError={cal.isError}
                 visibleSeconds={cal.visibleSeconds}
                 byDay={byDay}
@@ -388,12 +389,15 @@ function useScrollToFirstEntry(
     is the mutation notice's to explain. */
 function CalendarStatus({
   feedFailed,
+  feedNotLoaded,
   isError,
   visibleSeconds,
   byDay,
 }: {
   /** Why the calendar feed couldn't be read, when it couldn't. */
   feedFailed: string | null;
+  /** A saved feed's events didn't load; the link isn't to blame. */
+  feedNotLoaded: boolean;
   isError: boolean;
   visibleSeconds: number;
   byDay: boolean;
@@ -411,6 +415,13 @@ function CalendarStatus({
         >
           Check the link in Settings
         </Link>
+      </p>
+    );
+  }
+  if (feedNotLoaded) {
+    return (
+      <p className={muted}>
+        Couldn’t load your calendar’s meetings. Entries are unaffected.
       </p>
     );
   }

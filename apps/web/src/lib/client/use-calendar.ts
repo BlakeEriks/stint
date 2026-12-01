@@ -90,6 +90,10 @@ export function useCalendar(weekStartsOn = 1, byDay = false) {
   /* The calendar feed's events, beside the entries. Their own query, so a
      slow feed never holds the grid back; not kept across a week change,
      since last week's meetings would be drawn on this week's days. */
+  const saved = useQuery({
+    queryKey: keys.calendarFeed(),
+    queryFn: api.calendarFeed,
+  });
   const feed = useQuery({
     queryKey: keys.feedEvents(
       weekStart.toISOString(),
@@ -203,10 +207,10 @@ export function useCalendar(weekStartsOn = 1, byDay = false) {
     isError,
     error,
     /** The calendar feed, if one is saved: `failed` with its reason when
-        it couldn't be read, or when Stint couldn't be asked. */
-    feed: feed.isError
-      ? { status: 'failed' as const, reason: 'it didn’t load', events: [] }
-      : feed.data,
+        it couldn't be read. */
+    feed: feed.data,
+    /** A saved feed's events didn't load while the entries did. */
+    feedNotLoaded: feed.isError && Boolean(saved.data?.feed) && !isError,
     /** A week has arrived, this one or (while it loads) the last. */
     loaded: data !== undefined,
     /* Whether the period on screen contains today, which is what the "Today" /

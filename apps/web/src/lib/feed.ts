@@ -79,12 +79,7 @@ async function readFeed(link: string): Promise<string> {
       throw new FeedUnreadable('it isn’t an https:// address');
     const host = url.hostname;
     const address = await resolve(host);
-    let res: Response;
-    try {
-      res = await transport()(url, address, signal);
-    } catch (err) {
-      throw failure(err, host);
-    }
+    const res = await transport()(url, address, signal);
     const location = res.headers.get('location');
     if (res.status >= 300 && res.status < 400 && location) {
       await res.body?.cancel();
@@ -95,11 +90,7 @@ async function readFeed(link: string): Promise<string> {
       await res.body?.cancel();
       throw new FeedUnreadable(`${host} answered ${res.status}`);
     }
-    try {
-      return await text(res, host);
-    } catch (err) {
-      throw failure(err, host);
-    }
+    return await text(res, host);
   }
   throw new FeedUnreadable('it redirects too many times');
 }
@@ -133,8 +124,8 @@ async function resolve(host: string): Promise<string> {
   else {
     try {
       addresses = await resolver()(bare);
-    } catch {
-      throw unreachable(host);
+    } catch (err) {
+      throw network(err, host);
     }
   }
   // Every address a name gives must be public, or a retry could pick one.
@@ -144,22 +135,19 @@ async function resolve(host: string): Promise<string> {
   return first;
 }
 
-/** A timeout's own failure, said; anything else is a bug and rethrown. */
-function failure(err: unknown, host: string): unknown {
+/**
+ * A failure where DNS, the socket or the body answers, said. A bug there
+ * (Node throws a `TypeError` or `RangeError` for a bad argument) is
+ * rethrown, so it isn't blamed on her calendar's host.
+ */
+function network(err: unknown, host: string): unknown {
   if (err instanceof FeedUnreadable) return err;
-  if (timedOut(err))
-    return new FeedUnreadable(`${host} didn’t answer in 10 seconds`);
-  return err;
-}
-
-const timedOut = (err: unknown) => {
+  if (err instanceof TypeError || err instanceof RangeError) return err;
   const name = (err as { name?: string })?.name;
-  return name === 'TimeoutError' || name === 'AbortError';
-};
-
-/* Thrown where the network answers: DNS, the socket and the body. */
-const unreachable = (host: string) =>
-  new FeedUnreadable(`${host} couldn’t be reached`);
+  if (name === 'TimeoutError' || name === 'AbortError')
+    return new FeedUnreadable(`${host} didn’t answer in 10 seconds`);
+  return new FeedUnreadable(`${host} couldn’t be reached`);
+}
 
 async function text(res: Response, host: string): Promise<string> {
   if (Number(res.headers.get('content-length')) > LIMIT_BYTES) {
@@ -175,8 +163,7 @@ async function text(res: Response, host: string): Promise<string> {
       chunks.push(chunk);
     }
   } catch (err) {
-    if (err instanceof FeedUnreadable || timedOut(err)) throw err;
-    throw unreachable(host);
+    throw network(err, host);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -231,8 +218,6 @@ const get: Transport = (url, address, signal) =>
         );
       },
     );
-    req.on('error', (err) =>
-      fail(timedOut(err) ? err : unreachable(url.hostname)),
-    );
+    req.on('error', (err) => fail(network(err, url.hostname)));
     req.end();
   });
