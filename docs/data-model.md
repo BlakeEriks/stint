@@ -435,7 +435,7 @@ problem.
 | --- | --- |
 | `syncCustomer()`, for the Stripe webhook and the Checkout return | `subscriptions`, granted `select`, `insert` and `update` |
 | `POST /api/v1/auth/code` | `take_sign_in_code_slot()`, the sign-in throttle |
-| `GET /api/v1/cron/reminders`, through `loadDueRows()` (`apps/web/src/lib/inbox-due.ts`) | `user_settings`, `invoices`, `clients`, `projects`, `time_entries` and `unbilled_by_client()`, for every account |
+| `GET /api/v1/cron/reminders`, through `loadDueRows()` (`apps/web/src/lib/inbox-due.ts`) | `select` on `user_settings`, `invoices`, `clients`, `projects` and `time_entries`, and `unbilled_by_client()` with the two functions it calls, all granted in `20261130165912_invoice_reminders.sql`; the reminder route tests run as `service_role` |
 
 **With RLS bypassed, the `user_id` filter on each read in `loadDueRows()` is
 the only thing keeping one account's rows apart.** A read added there without

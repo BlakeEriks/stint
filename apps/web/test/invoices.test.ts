@@ -4053,7 +4053,9 @@ test('/stats reads clients ready to invoice in the billing zone', async () => {
 const REMINDER_DAY = '2026-10-01T15:00:00Z';
 
 /** The reminder job's answer to a run, and the `kind:ref` and subject of
- *  each email the mail service took. `answer` is its reply to each send. */
+ *  each email the mail service took. `answer` is its reply to each send.
+ *  It reads as `service_role`, as `serviceClient()` does in production,
+ *  so a missing grant fails here. */
 async function runReminders(
   auth = 'Bearer cron-test',
   answer = (_n: number) => new Response('{}'),
@@ -4072,13 +4074,18 @@ async function runReminders(
     }
     return res;
   };
+  const asServer = new pg.Pool({
+    connectionString: process.env.DATABASE_URL,
+    options: '-c role=service_role',
+  });
+  (globalThis as any).__TEST_DB__ = makeDb(asServer, USER);
   const res = await json(
     await GET(
       new Request('http://t/api/v1/cron/reminders', {
         headers: { authorization: auth, 'x-stint-now': REMINDER_DAY },
       }),
     ),
-  );
+  ).finally(() => asServer.end());
   return { ...res, mailed, subjects };
 }
 
