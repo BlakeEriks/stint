@@ -212,6 +212,45 @@ function clientRate(client: Client, defaultRate: number | null) {
 
 const SM = '(width >= 40rem)';
 
+function ClientAdds({
+  client,
+  onAdd,
+  onAddExpense,
+}: {
+  client: Client | null;
+  onAdd: () => void;
+  onAddExpense: () => void;
+}) {
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={onAdd}
+        aria-label={
+          client ? `Project for ${client.name}` : 'Project with no client'
+        }
+        className="text-muted"
+      >
+        <Plus aria-hidden strokeWidth={2.25} />
+        Project
+      </Button>
+      {client ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onAddExpense}
+          aria-label={`Expense for ${client.name}`}
+          className="text-muted"
+        >
+          <Plus aria-hidden strokeWidth={2.25} />
+          Expense
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * One client and its projects, a region of the panel: a heading, then rows
  * indented to its name, so the belonging is drawn rather than labeled — no
@@ -255,32 +294,7 @@ function ClientGroup({
   /* An archived client bills nothing new, so nothing is added to it until
      it is restored. */
   const adds = archived ? null : (
-    <>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onAdd}
-        aria-label={
-          client ? `Project for ${client.name}` : 'Project with no client'
-        }
-        className="text-muted"
-      >
-        <Plus aria-hidden strokeWidth={2.25} />
-        Project
-      </Button>
-      {client ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onAddExpense}
-          aria-label={`Expense for ${client.name}`}
-          className="text-muted"
-        >
-          <Plus aria-hidden strokeWidth={2.25} />
-          Expense
-        </Button>
-      ) : null}
-    </>
+    <ClientAdds client={client} onAdd={onAdd} onAddExpense={onAddExpense} />
   );
   return (
     <section className="border-t border-edge-subtle first:border-t-0">

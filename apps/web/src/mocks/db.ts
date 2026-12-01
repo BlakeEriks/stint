@@ -12,6 +12,7 @@ export type Scenario =
   | 'runningUnrated'
   | 'empty'
   | 'new'
+  | 'clear'
   | ((db: Db) => void);
 
 const scenarios: Record<
@@ -53,6 +54,18 @@ const scenarios: Record<
       welcomedAt: null,
       invoiceReminders: true,
     });
+  },
+  // Nothing in the inbox: no open invoices, no odd lengths, no unassigned
+  // work, and not the entry the seed overlaps.
+  clear: (db) => {
+    db.invoices = db.invoices.filter(
+      (i) => i.status !== 'draft' && i.status !== 'sent',
+    );
+    for (const e of db.entries) e.durationOk = true;
+    db.entries = db.entries.filter(
+      (e) =>
+        e.projectId !== null && e.taskName !== 'Client call and follow-ups',
+    );
   },
 };
 
