@@ -142,6 +142,9 @@ export interface InvoiceRow {
   id: string;
   invoice_number: string;
   client_id: string;
+  /** The name it was issued with; still there once the client is archived
+   *  or has nothing unbilled. */
+  client_name?: string | null;
   status: string;
   due_date: string | null;
   total: string | number;
@@ -365,7 +368,7 @@ export function buildOverdueInvoices(
       invoiceId: i.id,
       invoiceNumber: i.invoice_number,
       clientId: i.client_id,
-      clientName: clientNames.get(i.client_id) ?? null,
+      clientName: i.client_name ?? clientNames.get(i.client_id) ?? null,
       amount: Number(i.total),
       currency: i.currency ?? fallbackCurrency,
       daysLate: daysBetweenKeys(i.due_date as string, todayKey),

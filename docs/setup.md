@@ -97,7 +97,7 @@ must be on the project's allowlist. Supabase swaps a refused one for the Site
 URL, which has no query for the email to add the token to, so the link
 arrives malformed. `docs/deploying.md` §4 sets the allowlist.
 
-## 5. Sign-in email
+## 5. Email
 
 Supabase's default sender is capped at a few messages an hour and its
 template can't be edited, so production sends sign-in mail through
@@ -107,6 +107,9 @@ Resend's free tier (100 a day) as `Stint <signin@runstint.com>`.
    `send` MX and `send` SPF records in Cloudflare DNS, and verify. `_dmarc`
    holds `v=DMARC1; p=none;`.
 2. **Resend → API Keys**: a key with sending access to `runstint.com` only.
+   The same key is Vercel's `RESEND_API_KEY`, which sends invoice reminders
+   as `reminders@runstint.com` (`docs/deploying.md`). They stay at or under
+   50 a day, so sign-in keeps the rest.
 3. **Supabase → Authentication → Emails → SMTP Settings**: host
    `smtp.resend.com`, port `465`, user `resend`, the API key as password,
    sender `signin@runstint.com`, name `Stint`.

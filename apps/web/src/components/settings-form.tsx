@@ -193,6 +193,23 @@ export function SettingsForm({ loaded }: { loaded: Settings }) {
             onChange={(n) => setInbox('maxEntryHours', n)}
           />
         </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label className="flex items-center gap-2.5 type-control text-primary">
+            <input
+              type="checkbox"
+              checked={form.invoiceReminders}
+              onChange={(e) => setInbox('invoiceReminders', e.target.checked)}
+              /* Neutral, as the project dialog's Billable box: a checked box
+                 is state, not the page's primary action. */
+              className="size-4 accent-[var(--text-muted)]"
+            />
+            Email me when an invoice is due or overdue
+          </label>
+          <p className="type-support text-subtle">
+            Once each, to the address you sign in with.
+          </p>
+        </div>
       </Section>
 
       <Section

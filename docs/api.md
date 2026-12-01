@@ -3,8 +3,8 @@
 Every client (web and the macOS app) uses these endpoints, and an endpoint
 not built yet is marked `(not implemented)`. Auth is a Supabase JWT as
 `Authorization: Bearer <token>`, on every endpoint except `/health`,
-`/auth/code` and the Stripe webhook, which Stripe's signature authenticates
-instead. A connected app's token (one carrying `client_id`, see
+`/auth/code`, the Stripe webhook, which Stripe's signature authenticates
+instead, and [`/cron/reminders`](#reminders), which the cron's secret does. A connected app's token (one carrying `client_id`, see
 [`/api/mcp`](#apimcp)) is `401` everywhere here; it reaches only the MCP
 tools. Request/response shapes are defined in
 `packages/schema/src/`, one file per resource — that is the source of truth, and every
@@ -204,7 +204,8 @@ read, or null; the Inbox quotes it until a `PATCH /settings` carries
 ## Clients / projects / settings
 
 Standard CRUD: `GET|POST /clients`, `GET|PATCH|DELETE /clients/:id`, same for
-`/projects` and `/payment-profiles`. `GET|PATCH /settings`.
+`/projects` and `/payment-profiles`. `GET|PATCH /settings`; its
+`invoiceReminders` turns reminder emails on or off (`/cron/reminders`).
 
 `GET /account` counts what deleting it would remove — `{ entries, clients,
 projects, invoices }`, archived rows included. `DELETE /account` removes the
@@ -405,6 +406,19 @@ price). Until `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` and
 | `POST` | `/billing/sync` | `{ sessionId }` → the caller's `Billing`, after storing what Stripe says about that Checkout session now. `404 CHECKOUT_NOT_FOUND` for an unknown session or another user's. |
 | `POST` | `/billing/webhook` | **No session**: called by Stripe and authenticated by the `stripe-signature` header against the raw body (`400` if missing or invalid). Each subscription event re-reads the customer from Stripe and stores that, so a duplicate or late event changes nothing. `500` on a failed sync, so Stripe retries. |
 
+## Reminders
+
+`GET /cron/reminders` takes **no session**: Vercel's cron calls it daily with
+`Authorization: Bearer $CRON_SECRET`, and it answers `401` without it, or
+while it is unset. It emails each account with `invoiceReminders` on about
+its `due` and `overdue` inbox items that appeared in the last 3 days, once
+each. All accounts together get at most 50 in 24 hours; the rest wait for
+the next run. It returns `{ sent }`.
+
+A send the mail service refuses, or one with no service set, makes the run
+answer `500` once the other reminders have gone. That reminder is tried
+again on the next run.
+
 ## Payment details
 
 Bank details live on the **invoice PDF**, and the placement is not a user
@@ -547,7 +561,8 @@ the same way, for the reads they include ([Including what a write changed](#incl
 On a preview or in local dev, an `x-stint-now` header (ISO 8601) sets the
 instant `/stats` reads as of, including when a write includes it, so a tester
 can see the home screen as of another day. `/stats` measures a running timer
-at that instant too. Writes and `/summary` stay on the real clock.
+at that instant too. `/cron/reminders` picks the reminders due on that day.
+Other writes and `/summary` stay on the real clock.
 
 `GET /exports/entries` and `GET /exports/invoices` fall back the same way. The
 zone dates each row and names the file, but every record is in the file
