@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calendar feed: round 1</title>
+<title>Calendar feed</title>
 <style>
 /* GENERATED from tokens.json — do not edit by hand. Run `pnpm tokens`. */
 /* The palette for docs/design mockups. Token names are the RAW ones
@@ -381,7 +381,6 @@ header.cal .arrows { display: flex; gap: 4px; }
 .prop .d { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-subtle); }
 .prop.over { border-color: var(--warning); }
 .prop.over .d { color: var(--warning); }
-.prop.behind { z-index: 0; }
 .blk { z-index: 1; }
 .src { color: var(--text-subtle); }
 .status { padding: 12px 24px; color: var(--text-subtle); margin: 0; }
@@ -416,11 +415,9 @@ body.phone .times .date { grid-column: span 2; }
 <div class="bar">
   <div><span class="type-label">Screen</span><button data-s="week" aria-pressed="true">Week</button><button data-s="settings">Settings</button><button data-s="add">Add entry</button></div>
   <div id="statebar"><span class="type-label">State</span><span id="states"></span></div>
-  <div id="varbar"><span class="type-label">Variation</span><button data-v="A" aria-pressed="true">A · Lanes</button><button data-v="B">B · Behind</button></div>
   <div><span class="type-label">Width</span><button data-w="desktop" aria-pressed="true">Desktop</button><button data-w="phone">Phone</button></div>
   <div><span class="type-label">Theme</span><button data-t="dark" aria-pressed="true">Dark</button><button data-t="light">Light</button></div>
 </div>
-<p class="note type-support" id="varnote"></p>
 
 <div class="app">
   <nav class="rail">
@@ -506,7 +503,7 @@ const states = {
   'Feed failed': { feed: true, failed: true },
 };
 const feedStates = ['None', 'Saved', 'Refused', 'Saving'];
-let state = 'Proposals', feedState = 'Saved', variation = 'A', screen = 'week';
+let state = 'Proposals', feedState = 'Saved', screen = 'week';
 
 function overlaps(e) { return entries.some((x) => x[0] === e[0] && x[1] < e[2] && e[1] < x[2]); }
 function logged(e) { return e[4] && entries.some((x) => x[6] === e[4]); }
@@ -523,9 +520,8 @@ function drawWeek() {
     for (let h = H0 + 1; h < H1; h++) html += `<div class="line" style="top:${pct(h)}%"></div>`;
     const dayEntries = entries.filter((e) => e[0] === d);
     const dayEvents = showEvents ? events.filter((e) => e[0] === d && !logged(e)) : [];
-    // Lanes: A gives an overlapping event its own lane beside the entry.
+    // An overlapping event takes its own lane beside the entry.
     const laned = (item, kind) => {
-      if (variation !== 'A') return { left: 0, width: 100 };
       const others = kind === 'e' ? dayEvents : dayEntries;
       const clash = others.some((o) => o[1] < item[2] && item[1] < o[2]);
       if (!clash) return { left: 0, width: 100 };
@@ -540,7 +536,7 @@ function drawWeek() {
       const l = laned(ev, 'p');
       const over = overlaps(ev);
       const detail = over ? 'Overlaps an entry' : `${fmt(ev[1])}–${fmt(ev[2])}`;
-      html += `<div class="prop ${over ? 'over' : ''} ${variation === 'B' ? 'behind' : ''}" title="Log ${ev[3]}" style="top:${pct(ev[1])}%;height:${pct(ev[2]) - pct(ev[1])}%;left:${l.left}%;width:${l.width}%"><span class="t type-support">${ev[3]}</span><span class="d type-meta">${detail}</span></div>`;
+      html += `<div class="prop ${over ? 'over' : ''}" title="Log ${ev[3]}" style="top:${pct(ev[1])}%;height:${pct(ev[2]) - pct(ev[1])}%;left:${l.left}%;width:${l.width}%"><span class="t type-support">${ev[3]}</span><span class="d type-meta">${detail}</span></div>`;
     }
     return `<div class="col ${d === 1 ? '' : 'wk'}">${html}</div>`;
   }).join('');
@@ -560,11 +556,6 @@ function drawFeed() {
   if (feedState === 'Saved') el.innerHTML = `<div class="row" style="justify-content:space-between"><div><div class="type-control" style="color:var(--text-primary)">calendar.google.com</div><div class="type-meta" style="color:var(--text-subtle);margin-top:2px">Saved Nov 30</div></div><div class="row"><button class="ghost type-control">Replace link</button><button class="ghost type-control">Remove</button></div></div>`;
 }
 
-const notes = {
-  A: 'A · Lanes: a meeting is a dashed block in its own lane, beside the entry it overlaps, so its title always reads. Costs: an overlap halves the entry it sits beside. Logged meetings go, and their entry carries ◷.',
-  B: 'B · Behind: a meeting is a dashed block under the entries, full width. Entries never narrow. Costs: an overlapping meeting is half hidden under its entry. Logged meetings go, and their entry carries ◷.',
-};
-
 function draw() {
   for (const id of ['week', 'settings', 'add']) document.getElementById(id).classList.toggle('on', id === screen);
   document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === (screen === 'add' ? 'week' : screen)));
@@ -572,9 +563,6 @@ function draw() {
   const cur = screen === 'week' ? state : feedState;
   document.getElementById('statebar').style.display = list.length ? '' : 'none';
   document.getElementById('states').innerHTML = list.map((k) => `<button data-state="${k}" aria-pressed="${k === cur}">${k}</button>`).join('');
-  document.getElementById('varbar').style.display = screen === 'week' ? '' : 'none';
-  document.getElementById('varnote').textContent = screen === 'week' ? notes[variation] : '';
-  document.querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === variation));
   document.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.s === screen));
   document.getElementById('cal-title').textContent = document.body.classList.contains('phone') ? 'Tue, Nov 24' : 'November 2026';
   drawWeek();
@@ -584,7 +572,6 @@ function draw() {
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.state) { if (screen === 'week') state = b.dataset.state; else feedState = b.dataset.state; }
-  if (b.dataset.v) variation = b.dataset.v;
   if (b.dataset.s) screen = b.dataset.s;
   if (b.dataset.w) { document.body.classList.toggle('phone', b.dataset.w === 'phone'); document.querySelectorAll('[data-w]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }
   if (b.dataset.t) { document.documentElement.dataset.theme = b.dataset.t; document.querySelectorAll('[data-t]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }
