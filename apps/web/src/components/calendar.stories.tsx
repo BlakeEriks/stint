@@ -646,7 +646,7 @@ export const HoverSlotZoomedOut: Story = {
   },
 };
 
-/* ── calendar feed (#783) ──────────────────────────────────────────── */
+/* ── calendar feed ──────────────────────────────────────────── */
 
 /** A saved feed whose `events` are in this week, today at the given hours. */
 const withFeed =

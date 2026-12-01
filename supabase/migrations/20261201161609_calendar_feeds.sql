@@ -1,5 +1,4 @@
--- A calendar's read-only feed link, and the event an entry was made from
--- (#783).
+-- A calendar's read-only feed link, and the event an entry was made from.
 --
 -- The link is a credential: anyone holding it reads the calendar. Its owner
 -- alone reads it, a connected app not at all, and no route answers with it

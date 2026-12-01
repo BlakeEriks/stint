@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { feedEvents, NotACalendar } from '@stint/core/ics';
 
 /**
- * Reading a calendar's feed link (#783).
+ * Reading a calendar's feed link.
  *
  * The link is a URL she typed, fetched by the server, so it could aim the
  * server at its own network. Every hop resolves its host once, refuses an

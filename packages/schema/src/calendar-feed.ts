@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { iso, timeZone } from './primitives.ts';
 
 /**
- * A calendar's read-only feed link (#783). Saved, it is never sent back:
+ * A calendar's read-only feed link. Saved, it is never sent back:
  * only its host and when it was saved.
  */
 export const SaveCalendarFeed = z.object({

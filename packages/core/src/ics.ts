@@ -2,7 +2,7 @@ import ICAL from 'ical.js';
 import { localDateTimeToInstant, isValidTimeZone } from './calendar.ts';
 
 /**
- * A calendar feed's events, as proposals for entries (#783).
+ * A calendar feed's events, as proposals for entries.
  *
  * Its own export, `@stint/core/ics`, so only the server loads `ical.js`:
  * the apps' bundles import `@stint/core` and never reach this file.

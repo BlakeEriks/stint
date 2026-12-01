@@ -87,7 +87,7 @@ export interface Db {
   expenses: Expense[];
   paymentProfiles: PaymentProfile[];
   connectedApps: ConnectedApp[];
-  /** The saved calendar feed (#783): what its link reads as now, or why it
+  /** The saved calendar feed: what its link reads as now, or why it
       can't be read. None in the seed. */
   calendarFeed: {
     host: string;

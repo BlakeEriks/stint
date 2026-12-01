@@ -25,7 +25,7 @@ export interface PositionedEntry {
   lanes: number;
 }
 
-/** A calendar-feed event not yet logged, offered as an entry (#783). */
+/** A calendar-feed event not yet logged, offered as an entry. */
 export type Proposal = FeedEvent & { overlapping: boolean };
 
 export interface PositionedProposal {

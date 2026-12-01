@@ -11,7 +11,7 @@ import { Field, inputClass, Section } from './field';
 import { shortDate } from './invoice-bits';
 
 /**
- * The calendar feed whose meetings Week offers as entries (#783). The link
+ * The calendar feed whose meetings Week offers as entries. The link
  * is a credential, so once saved it shows only by its host: replacing it
  * means pasting a new one.
  */

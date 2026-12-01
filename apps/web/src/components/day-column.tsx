@@ -127,7 +127,7 @@ export function DayColumn({
   drag: DragApi;
   onEdit: (entry: TimeEntry) => void;
   onCreate: (startedAt: Date, endedAt: Date) => void;
-  /** Calendar-feed events not yet logged, laned with the entries (#783). */
+  /** Calendar-feed events not yet logged, laned with the entries. */
   proposals?: PositionedProposal[];
   onPropose?: (proposal: Proposal) => void;
   /** Drawn over the entries, like the dock's now-line. */
@@ -420,7 +420,7 @@ function EntryBlock({
     name,
     height,
     live ? range : formatCompact(entry.durationSeconds ?? 0),
-    entry.calendarEvent !== null,
+    Boolean(entry.calendarEvent),
   );
 
   /* A running entry is not a button. `EntryDialog` refuses one by design —

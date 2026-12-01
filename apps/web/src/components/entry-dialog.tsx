@@ -409,7 +409,7 @@ function description(
 ) {
   if (locked)
     return `This entry is billed on ${invoiceNumber ?? 'an issued invoice'}, so only its task can change. Void the invoice to change the rest.`;
-  // The client is never guessed from a meeting (#783): she picks it.
+  // The client is never guessed from a meeting: she picks it.
   if (fromCalendar)
     return 'From your calendar. Pick the project it’s billed to.';
   return 'Times are in your local time zone. An end before the start counts as overnight.';

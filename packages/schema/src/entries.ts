@@ -23,7 +23,7 @@ export const TimeEntry = z.object({
   /** Billed from another tool: earned, and never unbilled or invoiced here. */
   invoicedElsewhere: z.boolean().default(false),
   /** The calendar-feed occurrence it was made from, so the calendar stops
-      offering it (#783). */
+      offering it. */
   calendarEvent: z.string().max(1024).nullable().default(null),
 });
 

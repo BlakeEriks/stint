@@ -1,4 +1,4 @@
-/** An event from a calendar feed, as the calendar offers it (#783). */
+/** An event from a calendar feed, as the calendar offers it. */
 export interface Proposal {
   key: string;
   title: string;
