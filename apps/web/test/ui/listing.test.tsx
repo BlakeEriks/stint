@@ -50,7 +50,6 @@ describe('listingState', () => {
     },
     { name: 'shows the data', queries: [rows], state: 'data' },
     { name: 'waits on a pending query', queries: [loading], state: 'loading' },
-    /* While the kept cache is restored, a query is pending without fetching. */
     {
       name: 'waits on a query with neither data nor error',
       queries: [query({})],
@@ -129,15 +128,12 @@ describe('listingState', () => {
       also: [query({ error: failure })],
       state: 'data',
     },
-    /* A reader mounting in the region refetches the failed query, back to
-       pending; waiting again would remount that reader, forever. */
     {
       name: 'does not wait again for an also query that failed',
       queries: [rows],
       also: [query({ isLoading: true, errorUpdateCount: 1 })],
       state: 'data',
     },
-    /* A second reader mounting refetches the failed query, back to pending. */
     {
       name: 'keeps its failure up while that query refetches',
       queries: [loading],
