@@ -428,10 +428,18 @@ all; RLS decides which rows it sees once it may.** Enabling RLS on a new table
 without granting it produces a `42501` that looks nothing like a policy
 problem.
 
-One table is written outside RLS: `subscriptions` grants `select`, `insert`
-and `update` to `service_role`, which bypasses RLS. Only `serviceClient()`
-(`apps/web/src/lib/supabase.ts`) uses that role, from `syncCustomer()`, for
-the Stripe webhook and the Checkout return.
+`serviceClient()` (`apps/web/src/lib/supabase.ts`) connects as
+`service_role`, which bypasses RLS. Three callers use it:
+
+| Caller | What it reaches |
+| --- | --- |
+| `syncCustomer()`, for the Stripe webhook and the Checkout return | `subscriptions`, granted `select`, `insert` and `update` |
+| `POST /api/v1/auth/code` | `take_sign_in_code_slot()`, the sign-in throttle |
+| `GET /api/v1/cron/reminders`, through `loadDueRows()` (`apps/web/src/lib/inbox-due.ts`) | `user_settings`, `invoices`, `clients`, `projects`, `time_entries` and `unbilled_by_client()`, for every account |
+
+**With RLS bypassed, the `user_id` filter on each read in `loadDueRows()` is
+the only thing keeping one account's rows apart.** A read added there without
+`.eq('user_id', userId)` returns every account's rows.
 
 Supabase's **"Automatically expose new tables" must stay OFF** — the grants
 are explicit here so that a new table is unreachable until someone decides
