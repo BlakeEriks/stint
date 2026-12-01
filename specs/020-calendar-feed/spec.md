@@ -31,6 +31,36 @@ to build it anyway, as Option B of its `concept.md`.
 - Q: Is the link checked when saved, or only when read? → A: Both. Saving reads it once, so a wrong or blocked link is refused at the field where she pasted it; every later read can still fail and says so on the calendar. (decided autonomously)
 - Q: Free plan? → A: Yes. `docs/positioning.md` makes tracking free and complete and only the invoice download paid; a proposal is tracking. (decided autonomously, as positioning says)
 
+## Design
+
+[`design/calendar-feed.html`](design/calendar-feed.html): Week, Settings
+and Add entry. Picked by the owner on the issue: A, Lanes.
+
+- **A proposal**: a dashed block with no fill, on its day and hours: the
+  event's title, then its times. Hover fills it as a block does. Pressing it
+  opens Add entry.
+- **Lanes**: a proposal overlapping an entry takes its own lane beside it,
+  as two overlapping entries do, so its title always reads; the entry beside
+  it is narrowed.
+- **Overlapping**: its border and second line in `--warning`, the line
+  reading "Overlaps an entry".
+- **Logged**: the proposal goes; the entry made from it carries ◷ after its
+  task.
+- **Legend**: "From your calendar" with a dashed swatch, while proposals
+  show.
+- **Feed failed**: under the grid: "Couldn't read your calendar feed:
+  \<reason>. Entries are unaffected." and a link, "Check the link in
+  Settings".
+- **No feed**: the calendar as today.
+- **Settings, Calendar feed**: "Your calendar's meetings show on Week, ready
+  to log. Paste its secret iCal address from Google, Outlook or iCloud."
+  With none, a field and **Save link**, which reads **Checking…** while the
+  server reads it; a refusal shows under the field and saves nothing. Saved,
+  the host and "Saved Nov 30", with **Replace link** and **Remove**.
+- **Add entry from a proposal**: the dialog as ever, with the task and
+  times filled and no project; its description reads "From your calendar.
+  Pick the project it's billed to."
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Log a meeting from the calendar (Priority: P1)
