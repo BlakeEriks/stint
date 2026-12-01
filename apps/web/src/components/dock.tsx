@@ -13,7 +13,7 @@ import { useMediaQuery } from '@/lib/client/use-media-query';
 import { XL } from '@/lib/client/use-scroller-focus';
 import { EntryList } from './entry-list';
 import { useTodayEntries } from '@/lib/client/use-today-entries';
-import { Listing } from './page';
+import { Listing } from './listing';
 import {
   useAllProjects,
   useClientsQuery,

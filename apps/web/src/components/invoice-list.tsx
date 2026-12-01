@@ -26,7 +26,8 @@ import { StatusBadge, periodName } from './invoice-bits';
 import { MarkPaidDialog } from './mark-paid-dialog';
 import { MarkSentDialog } from './mark-sent-dialog';
 import { Pip } from './home-shell';
-import { Listing, Page } from './page';
+import { Listing } from './listing';
+import { Page } from './page';
 
 type Client = { name: string; color: string | null };
 type Clients = Map<string, Client>;
