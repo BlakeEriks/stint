@@ -15,7 +15,7 @@ import { Today } from './home-today';
 import { useTodayEntries } from '@/lib/client/use-today-entries';
 import { Week } from './home-week';
 import { Month } from './home-month';
-import { Listing } from './page';
+import { Listing } from './listing';
 import { Settling } from './money';
 
 /**

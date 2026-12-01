@@ -49,7 +49,8 @@ import {
   type InvoiceLineItem,
   type UnratedEntry,
 } from '@/lib/client/api';
-import { DetailPage, Listing } from './page';
+import { Listing } from './listing';
+import { DetailPage } from './page';
 
 /** An invoice; the lines, and whether its PDF opens, are absent until they
     load. */

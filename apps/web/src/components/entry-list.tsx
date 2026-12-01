@@ -14,7 +14,7 @@ import { useScrollerFocus } from '@/lib/client/use-scroller-focus';
 import { useTodayEntries } from '@/lib/client/use-today-entries';
 import { useEntryEditor } from './entry-editor';
 import { KeyboardAdd } from './keyboard-add';
-import { Listing } from './page';
+import { Listing } from './listing';
 import { TodayGrid } from './today-grid';
 import { appNow } from '@stint/client';
 
