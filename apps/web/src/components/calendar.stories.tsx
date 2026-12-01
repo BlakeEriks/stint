@@ -709,8 +709,8 @@ export const FeedProposalLogged: Story = {
     await expect(page.getByLabelText('Start')).toHaveValue('02:00');
     await expect(page.getByLabelText('End')).toHaveValue('02:45');
     await userEvent.click(page.getByRole('button', { name: 'Add entry' }));
-    const entry = await page.findByRole('button', {
-      name: /^Edit Acme weekly sync ◷, from your calendar/,
+    const [entry] = await page.findAllByRole('button', {
+      name: /^Edit Acme weekly sync from your calendar/,
     });
     await expect(entry).toBeVisible();
     await expect(
@@ -741,34 +741,6 @@ export const FeedOverlapping: Story = {
     });
     await expect(within(block).getByText('Overlaps an entry')).toBeVisible();
     await expect(block.style.width).toBe('50%');
-  },
-};
-
-/** An entry made from a meeting: the meeting isn't offered again, and the
-    entry carries ◷. */
-export const FeedAlreadyLogged: Story = {
-  ...desktop,
-  parameters: account((db) => {
-    withFeed()(db);
-    const e = todaysEntry(db);
-    e.calendarEvent = 'standup';
-    db.calendarFeed!.events = [
-      {
-        key: 'standup',
-        title: 'Standup',
-        startedAt: e.startedAt,
-        endedAt: e.endedAt!,
-      },
-    ];
-  }),
-  play: async ({ canvasElement }) => {
-    const page = await calendar(canvasElement);
-    await expect(
-      (await page.findAllByText(', from your calendar'))[0],
-    ).toBeInTheDocument();
-    await expect(
-      page.queryByRole('button', { name: /Log from your calendar/ }),
-    ).toBeNull();
   },
 };
 

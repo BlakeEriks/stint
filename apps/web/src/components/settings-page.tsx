@@ -21,9 +21,9 @@ import { Listing, Page } from './page';
  */
 export function SettingsPage() {
   /* The page paints once, with its sections' data. Billing and connected
-     apps only decide whether their sections show, so their failure leaves
-     the rest of the page working; the account's counts load only when its
-     dialog opens. */
+     apps only decide whether their sections show, and the calendar feed's
+     section says it failed, so their failure leaves the rest of the page
+     working; the account's counts load only when its dialog opens. */
   const settings = useQuery({
     queryKey: keys.settings(),
     queryFn: api.settings,
@@ -37,10 +37,14 @@ export function SettingsPage() {
     queryKey: keys.connectedApps(),
     queryFn: api.connectedApps,
   });
+  const feed = useQuery({
+    queryKey: keys.calendarFeed(),
+    queryFn: api.calendarFeed,
+  });
 
   return (
     <Page title="Settings">
-      <Listing query={[settings, profiles]} also={[billing, apps]}>
+      <Listing query={[settings, profiles]} also={[billing, apps, feed]}>
         {([loaded]) => <Sections loaded={loaded} />}
       </Listing>
     </Page>

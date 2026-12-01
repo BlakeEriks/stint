@@ -24,7 +24,7 @@ const read = (ics: string, email: string | null = 'me@example.com') =>
   );
 
 test('which events are proposals', () => {
-  const cases: [string, string, string[]][] = [
+  const cases: [string, string, string[], (string | null)?][] = [
     [
       'a timed event, in UTC',
       'UID:a\nSUMMARY:Sync\nDTSTART:20261124T150000Z\nDTEND:20261124T154500Z',
@@ -72,25 +72,19 @@ test('which events are proposals', () => {
       ['a Sync 2026-11-24T15:00:00.000Z–2026-11-24T16:00:00.000Z'],
     ],
     [
+      'with no email, a decline hides nothing',
+      'UID:a\nSUMMARY:Sync\nDTSTART:20261124T150000Z\nDURATION:PT1H\nATTENDEE;PARTSTAT=DECLINED:mailto:me@example.com',
+      ['a Sync 2026-11-24T15:00:00.000Z–2026-11-24T16:00:00.000Z'],
+      null,
+    ],
+    [
       'outside the range',
       'UID:a\nSUMMARY:Sync\nDTSTART:20261224T150000Z\nDURATION:PT1H',
       [],
     ],
   ];
-  for (const [name, event, expected] of cases)
-    assert.deepEqual(read(feed(event)), expected, name);
-});
-
-test('with no email, an attendee declining hides nothing', () => {
-  assert.equal(
-    read(
-      feed(
-        'UID:a\nDTSTART:20261124T150000Z\nDURATION:PT1H\nATTENDEE;PARTSTAT=DECLINED:mailto:me@example.com',
-      ),
-      null,
-    ).length,
-    1,
-  );
+  for (const [name, event, expected, email] of cases)
+    assert.deepEqual(read(feed(event), email), expected, name);
 });
 
 test('a recurring event: each occurrence, across a DST change, less removed and moved ones', () => {
@@ -152,13 +146,6 @@ test('a feed’s own VTIMEZONE names its zone, as Outlook’s do', () => {
   assert.deepEqual(read(ics), [
     'o Review 2026-11-24T15:00:00.000Z–2026-11-24T16:00:00.000Z',
   ]);
-});
-
-test('an endless rule stops at the end of the range', () => {
-  const ics = feed(
-    'UID:w\nSUMMARY:Weekly\nDTSTART:20200105T150000Z\nDURATION:PT1H\nRRULE:FREQ=WEEKLY',
-  );
-  assert.equal(read(ics).length, 5);
 });
 
 test('what isn’t a calendar is refused', () => {

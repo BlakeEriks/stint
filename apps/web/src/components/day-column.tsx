@@ -549,11 +549,18 @@ function blockBody(
     <span className="block h-full overflow-hidden">
       <span className="block truncate type-support leading-tight text-primary">
         {name}
+        {/* The mark is for the eye; a screen reader hears the words. */}
         {fromCalendar ? (
-          <span title="From your calendar" className="text-subtle">
-            {' ◷'}
-            <span className="sr-only">, from your calendar</span>
-          </span>
+          <>
+            <span
+              aria-hidden
+              title="From your calendar"
+              className="text-subtle"
+            >
+              {' ◷'}
+            </span>
+            <span className="sr-only">from your calendar</span>
+          </>
         ) : null}
       </span>{' '}
       {height > 0.045 ? (

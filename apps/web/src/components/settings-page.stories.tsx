@@ -599,7 +599,7 @@ export const CalendarFeedSave: Story = {
     );
     await userEvent.click(feed.getByRole('button', { name: 'Save link' }));
     await expect(await feed.findByText('calendar.google.com')).toBeVisible();
-    await expect(feed.queryByText(/secret/)).toBeNull();
+    await expect(feed.queryByText(/basic\.ics/)).toBeNull();
   },
 };
 
@@ -654,5 +654,19 @@ export const CalendarFeedSaved: Story = {
     await expect(feed.getByText(/^Saved /)).toBeVisible();
     await userEvent.click(feed.getByRole('button', { name: 'Remove' }));
     await expect(await feed.findByLabelText('Feed link')).toBeVisible();
+  },
+};
+
+/** A feed that can't be loaded says so in its section; the rest of the
+    page works. */
+export const CalendarFeedFailed: Story = {
+  ...desktop,
+  parameters: failing('calendarFeed'),
+  play: async ({ canvasElement }) => {
+    const feed = await feedSection(canvasElement);
+    await expect(
+      await feed.findByText('Couldn’t load your calendar feed. Try again.'),
+    ).toBeVisible();
+    await expect(feed.queryByLabelText('Feed link')).toBeNull();
   },
 };

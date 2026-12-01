@@ -2,7 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { request } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { Readable } from 'node:stream';
-import { feedEvents, NotACalendar } from '@stint/core/ics';
+import { type FeedEvent, feedEvents, NotACalendar } from '@stint/core/ics';
 
 /**
  * Reading a calendar's feed link.
@@ -65,14 +65,13 @@ for (const [net, bits] of [
 const isInternal = (address: string) =>
   internal.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
 
-/** The host a saved link is shown by. */
 export const feedHost = (url: string) => new URL(asHttps(url)).hostname;
 
 /** `webcal:` is `https:` by another name; anything else stays as it is. */
 const asHttps = (url: string) => url.replace(/^webcal:/i, 'https:');
 
 /** The feed's text, or `FeedUnreadable` saying why not. */
-export async function readFeed(link: string): Promise<string> {
+async function readFeed(link: string): Promise<string> {
   const signal = AbortSignal.timeout(LIMIT_MS);
   let url = new URL(asHttps(link));
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -105,17 +104,26 @@ export async function readFeed(link: string): Promise<string> {
   throw new FeedUnreadable('it redirects too many times');
 }
 
-/** Read, and checked to be a calendar: what saving a link asks. */
-export async function checkFeed(link: string): Promise<void> {
+/** The feed's events in a range, or `FeedUnreadable` saying why not. */
+export async function readFeedEvents(
+  link: string,
+  range: { from: Date; to: Date },
+  opts: { tz: string; email?: string | null },
+): Promise<FeedEvent[]> {
   const ics = await readFeed(link);
-  const now = new Date();
   try {
-    feedEvents(ics, { from: now, to: now }, { tz: 'UTC' });
+    return feedEvents(ics, range, opts);
   } catch (err) {
     if (err instanceof NotACalendar)
       throw new FeedUnreadable('it isn’t a calendar');
     throw err;
   }
+}
+
+/** Read, and checked to be a calendar: what saving a link asks. */
+export async function checkFeed(link: string): Promise<void> {
+  const now = new Date();
+  await readFeedEvents(link, { from: now, to: now }, { tz: 'UTC' });
 }
 
 async function resolve(host: string): Promise<string> {
@@ -136,13 +144,35 @@ async function resolve(host: string): Promise<string> {
   return first;
 }
 
+/** What DNS, a socket or TLS says when a host can't be reached. */
+const UNREACHABLE = new Set([
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ENODATA',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ECONNABORTED',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ETIMEDOUT',
+  'EPIPE',
+  'EPROTO',
+  'CERT_HAS_EXPIRED',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+]);
+
 /** A network failure, said; anything else is a bug and rethrown. */
 function failure(err: unknown, host: string): unknown {
   if (err instanceof FeedUnreadable) return err;
   const name = (err as { name?: string })?.name;
   if (name === 'TimeoutError' || name === 'AbortError')
     return new FeedUnreadable(`${host} didn’t answer in 10 seconds`);
-  if (typeof (err as { code?: unknown })?.code === 'string')
+  const code = (err as { code?: unknown })?.code;
+  if (typeof code === 'string' && UNREACHABLE.has(code))
     return new FeedUnreadable(`${host} couldn’t be reached`);
   return err;
 }

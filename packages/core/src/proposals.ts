@@ -1,10 +1,4 @@
-/** An event from a calendar feed, as the calendar offers it. */
-export interface Proposal {
-  key: string;
-  title: string;
-  startedAt: string;
-  endedAt: string;
-}
+import type { FeedEvent } from './ics.ts';
 
 interface Logged {
   startedAt: string;
@@ -18,7 +12,7 @@ interface Logged {
  * and one whose hours an entry shares is `overlapping`, for her to check
  * before logging it again. Touching ends don't overlap.
  */
-export function markProposals<P extends Proposal>(
+export function markProposals<P extends FeedEvent>(
   proposals: P[],
   entries: Logged[],
   now: Date,

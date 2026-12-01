@@ -46,16 +46,19 @@ export function CalendarFeedSection() {
       }),
   });
 
-  // Unloaded only when it failed: the section stays out, not empty.
-  if (!data) return null;
-  const feed = data.feed;
+  const feed = data?.feed;
 
   return (
     <Section
       title="Calendar feed"
       description="Your calendar’s meetings show on Week, ready to log. Paste its secret iCal address from Google, Outlook or iCloud."
     >
-      {feed && !replacing ? (
+      {/* The page waits for this read, so no data means it failed. */}
+      {!data ? (
+        <p className="type-body text-subtle">
+          Couldn’t load your calendar feed. Try again.
+        </p>
+      ) : feed && !replacing ? (
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate type-control text-primary">{feed.host}</p>
