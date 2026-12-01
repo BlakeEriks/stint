@@ -88,7 +88,7 @@ week. Open the calendar, press the event, pick a project, save.
    event's title as the task and its date, start and end as the times, and
    no project chosen.
 4. **Given** she saves it, **Then** the entry is created as any other, and
-   the proposal is marked logged.
+   the proposal gives way to it, the entry marked as from her calendar.
 5. **Given** she cancels, **Then** nothing is created.
 
 ---
@@ -97,7 +97,7 @@ week. Open the calendar, press the event, pick a project, save.
 
 She logged Monday's standup from its proposal last week, and typed
 Wednesday's client call by hand at roughly its time. On the calendar the
-standup reads as logged; the call reads as overlapping an entry, so she
+standup shows only as her entry, marked as from her calendar; the call reads as overlapping an entry, so she
 knows to look before logging it again.
 
 **Why this priority**: Without it, every meeting stays offered after it is
@@ -108,8 +108,8 @@ hand across another event's hours. View the week.
 
 **Acceptance Scenarios**:
 
-1. **Given** an entry made from an event, **Then** that event's proposal is
-   marked logged and pressing it offers no second entry.
+1. **Given** an entry made from an event, **Then** that event is no longer
+   offered, and the entry is marked as from her calendar.
 2. **Given** that entry is deleted, **Then** the event is offered again.
 3. **Given** an event not logged whose hours overlap any entry, **Then** its
    proposal is marked overlapping and still opens Add entry when pressed.
@@ -176,8 +176,8 @@ calendar.
 - An event in another time zone: drawn at the instant it happens, in her
   time zone, as entries are.
 - An event crossing midnight: drawn on each day it touches, as an entry is.
-- An event that moves after she logged it: the entry stays as it is; the
-  moved occurrence still reads as logged, since it is the same event.
+- An event that moves after she logged it: the entry stays as it is, and
+  the moved event is still not offered, since it is the same event.
 - An event with no title: Add entry opens with an empty task.
 - A feed link that redirects: followed a few times, each hop held to the
   same address rule; a hop to a private address fails the read.
@@ -209,7 +209,7 @@ calendar.
   and times and no project. Nothing is created until she saves.
 - **FR-009**: An entry saved from a proposal MUST remember the event
   occurrence it came from; a proposal whose occurrence an entry remembers is
-  marked logged and offers no entry.
+  not drawn, and that entry carries a mark saying it came from her calendar.
 - **FR-010**: A proposal not logged whose hours overlap an entry MUST be
   marked overlapping, and still offer Add entry.
 - **FR-011**: A feed that fails to read MUST be said under the calendar, with
