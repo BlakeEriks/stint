@@ -98,10 +98,7 @@ grant execute on function public.claim_reminder(uuid, text, text, int)
 grant execute on function public.release_reminder(uuid, text, text)
   to service_role;
 
--- The job reads each account's inbox rows as `service_role`
--- (`loadDueRows()`), which holds no grant on these unless one is given:
--- new tables are not exposed automatically (`00000000000004_api_grants.sql`).
--- Read only; every read names its account, since `service_role` bypasses RLS.
+-- The reminder job reads the inbox's rows as `service_role` (`loadDueRows()`).
 grant select on user_settings, clients, projects, time_entries, invoices
   to service_role;
 grant execute on function unbilled_by_client(uuid, timestamptz),

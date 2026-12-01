@@ -4078,7 +4078,7 @@ async function runReminders(
     connectionString: process.env.DATABASE_URL,
     options: '-c role=service_role',
   });
-  (globalThis as any).__TEST_DB__ = makeDb(asServer, USER);
+  (globalThis as any).__TEST_DB__ = makeDb(asServer, null);
   const res = await json(
     await GET(
       new Request('http://t/api/v1/cron/reminders', {
@@ -4110,8 +4110,34 @@ async function seedReminders() {
        '2026-08-31',1200,0,0,1200,'USD','entry')`,
     [USER, LATE_CLIENT, OVERDUE_INVOICE],
   );
+  // Another account, reminders off, with its own late invoice: only a read
+  // that forgets its account would mail it.
+  await pool.query(
+    `insert into auth.users (id,email) values ($1,'other@test') on conflict do nothing`,
+    [OTHER_USER],
+  );
+  await pool.query(
+    'update user_settings set invoice_reminders = false where user_id = $1',
+    [OTHER_USER],
+  );
+  await pool.query(
+    `insert into clients (id,user_id,name) values ($1,$2,'Contoso')`,
+    [OTHERS_CLIENT, OTHER_USER],
+  );
+  await pool.query(
+    `insert into invoices
+       (id,user_id,client_id,client_name,invoice_number,sequence_no,status,
+        issue_date,due_date,period_start,period_end,subtotal,tax_rate,
+        tax_amount,total,currency,grouping_mode)
+     values ('ff000000-0000-4000-8000-0000000000f9',$1,$2,'Contoso',
+       'INV-0007',7,'sent','2026-08-24','2026-09-23','2026-08-01',
+       '2026-08-31',500,0,0,500,'USD','entry')`,
+    [OTHER_USER, OTHERS_CLIENT],
+  );
 }
 
+const OTHER_USER = '22222222-2222-4222-8222-222222222222';
+const OTHERS_CLIENT = 'cc000000-0000-4000-8000-0000000000f3';
 const LATE_CLIENT = 'cc000000-0000-4000-8000-0000000000f2';
 const OVERDUE_INVOICE = 'ff000000-0000-4000-8000-000000000001';
 const DUE_KEY = `due:${CLIENT}:2026-09-01`;
@@ -4130,7 +4156,7 @@ test('each fresh due and overdue item is emailed once, however often the job run
   await seedReminders();
   const first = await runReminders();
   assert.deepEqual(first.body, { sent: 2 });
-  assert.deepEqual(first.mailed, [DUE_KEY, OVERDUE_KEY]);
+  assert.deepEqual(first.mailed, [DUE_KEY, OVERDUE_KEY], 'only its own');
   assert.match(
     first.subjects[1] ?? '',
     /to Fabrikam/,
