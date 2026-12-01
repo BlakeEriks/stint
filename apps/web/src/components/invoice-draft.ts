@@ -410,14 +410,10 @@ function blockedBy(s: {
   return null;
 }
 
-/** The invoice being made or edited, which the page draws. */
 export type InvoiceDraft = ReturnType<typeof useInvoiceDraft>;
 
-/**
- * What the invoice is, apart from how the page draws it: the draft the user
- * types, what it carries and derives, the server's answer for it, and the
- * press that saves it. `editing` is the draft being edited, if any.
- */
+/** The draft, what it carries and derives, the server's answer for it, and
+ *  the press that saves it. */
 export function useInvoiceDraft(editing?: Edited, initial: Draft = EMPTY) {
   const router = useRouter();
   const qc = useQueryClient();

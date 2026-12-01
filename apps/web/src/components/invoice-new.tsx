@@ -135,8 +135,6 @@ export function EditInvoice({ id }: { id: string }) {
   );
 }
 
-/** The page's layout: what the invoice is lives in `useInvoiceDraft`, and
-    the sheet's own edits in `InvoiceSheetEdits`. */
 function Form({ editing, initial }: { editing?: Edited; initial?: Draft }) {
   const invoice = useInvoiceDraft(editing, initial);
   const { draft, period, carried, save } = invoice;

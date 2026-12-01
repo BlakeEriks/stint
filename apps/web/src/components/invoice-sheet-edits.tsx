@@ -30,7 +30,7 @@ import type { DraftCharge, InvoiceDraft } from './invoice-draft';
 
 /**
  * The sheet, edited where it prints: the card, and the dialogs its presses
- * open. Which dialog is open is the sheet's own, not the form's.
+ * open.
  */
 export function InvoiceSheetEdits({ invoice }: { invoice: InvoiceDraft }) {
   const { editing, draft, client, settings, carried } = invoice;
