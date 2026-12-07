@@ -91,6 +91,9 @@ welcome dialog sets it to the device's
 zone; accounts that predate it took their newest invoice's `tz`. Null, on an
 account with neither, uses the device's zone.
 
+**`invoice_reminders`, default true, turns reminder emails on or off.**
+`reminder_recipients()` lists the accounts it's on for.
+
 **`max_entry_hours` defaults to 12; `min_entry_seconds` to null.** The long
 side is how a timer left running overnight reaches the inbox once it is
 stopped. Null retires that side of the strange-duration row. Seconds on the
@@ -291,6 +294,14 @@ paid. Whether a status is paid is `planOf()` in `@stint/core`, not SQL. It
 goes with the account (`on delete cascade`), after `DELETE /account` has
 canceled any live subscription at Stripe.
 
+### `private.reminders_sent`
+Each reminder email sent, keyed by account, `kind` (`due` or `overdue`) and
+`ref` (the invoice id, or `<client id>:<period start>`), so an item is
+emailed once. Like the sign-in throttle, it lives in `private` with RLS on
+and no policy; only `claim_reminder()` and `release_reminder()`, which only
+`service_role` may call, reach it. `claim_reminder()` also refuses past 50
+sent in 24 hours. It goes with the account (`on delete cascade`).
+
 ### `private.sign_in_code_requests`
 When each client address asked `POST /auth/code` for a sign-in code, for
 its five-an-hour throttle; an IPv6 address is kept as its /64. No user's data: it lives in `private`, which the
@@ -417,10 +428,18 @@ all; RLS decides which rows it sees once it may.** Enabling RLS on a new table
 without granting it produces a `42501` that looks nothing like a policy
 problem.
 
-One table is written outside RLS: `subscriptions` grants `select`, `insert`
-and `update` to `service_role`, which bypasses RLS. Only `serviceClient()`
-(`apps/web/src/lib/supabase.ts`) uses that role, from `syncCustomer()`, for
-the Stripe webhook and the Checkout return.
+`serviceClient()` (`apps/web/src/lib/supabase.ts`) connects as
+`service_role`, which bypasses RLS. Three callers use it:
+
+| Caller | What it reaches |
+| --- | --- |
+| `syncCustomer()`, for the Stripe webhook and the Checkout return | `subscriptions`, granted `select`, `insert` and `update` |
+| `POST /api/v1/auth/code` | `take_sign_in_code_slot()`, the sign-in throttle |
+| `GET /api/v1/cron/reminders`, through `loadDueRows()` (`apps/web/src/lib/inbox-due.ts`) | `select` on `user_settings`, `invoices`, `clients`, `projects` and `time_entries`, and `unbilled_by_client()` with the two functions it calls, all granted in `20261130165912_invoice_reminders.sql` |
+
+**With RLS bypassed, the `user_id` filter on each read in `loadDueRows()` is
+the only thing keeping one account's rows apart.** A read added there without
+`.eq('user_id', userId)` returns every account's rows.
 
 Supabase's **"Automatically expose new tables" must stay OFF** — the grants
 are explicit here so that a new table is unreachable until someone decides

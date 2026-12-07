@@ -165,7 +165,8 @@ export function makeDb(pool, userId) {
         };
         const whereSql = () => {
           const parts = st.wheres.map((w) => w(P));
-          if (!NO_USER_SCOPE.has(st.table))
+          // A null user is the service client: it sees every account's rows.
+          if (userId != null && !NO_USER_SCOPE.has(st.table))
             parts.unshift(`user_id = ${P(userId)}`);
           return parts.length ? parts.join(' AND ') : 'true';
         };
