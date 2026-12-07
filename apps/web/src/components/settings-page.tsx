@@ -12,7 +12,8 @@ import { ConnectedApps } from './connected-apps';
 import { useQuery } from '@tanstack/react-query';
 import { api, type Settings } from '@/lib/client/api';
 import { keys } from '@stint/client';
-import { Listing, Page } from './page';
+import { Listing } from './listing';
+import { Page } from './page';
 
 /**
  * Payment profiles sit beside the settings form rather than inside it: they

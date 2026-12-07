@@ -21,7 +21,8 @@ import { useMediaQuery } from '@/lib/client/use-media-query';
 import { useScrollerFocus, XL } from '@/lib/client/use-scroller-focus';
 import { useZoom } from '@/lib/client/use-zoom';
 import { api } from '@/lib/client/api';
-import { Listing, Page, useLoaded } from './page';
+import { Listing, useLoaded } from './listing';
+import { Page } from './page';
 import { useEntryEditor } from './entry-editor';
 import { KeyboardAdd } from './keyboard-add';
 import {
