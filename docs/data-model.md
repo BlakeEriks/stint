@@ -130,6 +130,10 @@ A project has no color; it takes its client's.
   one piece of stored judgment on an entry — `duration_seconds` beside it is
   derived. A trigger clears it whenever `started_at`/`ended_at` change, so the
   answer cannot outlive the length it was given about.
+- `calendar_event` is the calendar-feed occurrence the entry was made from
+  ([`calendar_feeds`](#calendar_feeds)), or null: the event's `UID`, and a
+  recurring one's original start. The calendar stops offering an occurrence
+  an entry holds.
 
 ### `payment_profiles`
 A named bundle of bank details, rendered on the invoice PDF. **US-first**:
@@ -273,6 +277,14 @@ insert and delete its own rows; a new token is a new row, so there is no
 update grant. A token can sit under two accounts when a sign-out didn't
 reach the server, which leaks nothing: the push carries no data. It goes
 with the account (`on delete cascade`).
+
+### `calendar_feeds`
+The calendar feed link whose meetings Week offers as entries, one per user,
+keyed on `user_id`, with `saved_at`. The link is a credential: anyone
+holding it reads the calendar. Its owner alone may read or write the row, a
+connected app not at all (`no_connected_app`), and no route answers with
+the link once saved (`docs/api.md`, Calendar feed). Events are read from it
+on request and never stored. It goes with the account (`on delete cascade`).
 
 ### `realtime.messages`
 Realtime's own table, where the browsers hear of a timer change. One

@@ -14,6 +14,7 @@ import { connectionString, sslFor } from './db-url.mjs';
 import { moneyColumnProblems } from './money-columns.mjs';
 
 const EXPECTED = [
+  'calendar_feeds',
   'clients',
   'expenses',
   'feedback',

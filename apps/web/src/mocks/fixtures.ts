@@ -21,6 +21,7 @@ import type {
   TimeEntry,
   NewWork,
 } from '@/lib/client/api';
+import type { FeedEvent } from '@stint/schema';
 import { businessOf } from '@/components/invoice-preview-card';
 import { ZONE } from './time.mts';
 
@@ -86,6 +87,14 @@ export interface Db {
   expenses: Expense[];
   paymentProfiles: PaymentProfile[];
   connectedApps: ConnectedApp[];
+  /** The saved calendar feed: what its link reads as now, or why it
+      can't be read. None in the seed. */
+  calendarFeed: {
+    host: string;
+    savedAt: string;
+    events: FeedEvent[];
+    failure: string | null;
+  } | null;
   billing: Billing;
 }
 
@@ -191,6 +200,7 @@ export function entry(
     durationSeconds: Math.round(minutes * 60),
     durationOk: false,
     invoicedElsewhere: false,
+    calendarEvent: null,
     ...over,
   };
 }
@@ -375,6 +385,7 @@ export function seed(now: Date): Db {
         archivedAt: null,
       },
     ],
+    calendarFeed: null,
     connectedApps: [
       {
         clientId: '4522330a-c1ce-4a0c-8f0f-fbf0c742f72a',
