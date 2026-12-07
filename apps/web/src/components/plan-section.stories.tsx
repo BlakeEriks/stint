@@ -3,7 +3,9 @@ import { getRouter } from '@storybook/nextjs-vite/navigation.mock';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account } from '@/mocks/db';
 import type { Db } from '@/mocks/fixtures';
-import { at, desktop, failing, phone, screen, stalled } from '@/mocks/screen';
+import { failing, stalled } from '@/mocks/override';
+import { at, screen } from '@/mocks/screen';
+import { desktop, phone } from '@/mocks/viewports';
 import { SettingsPage } from './settings-page';
 
 /** Settings' Plan section, one story per state a user can see. */

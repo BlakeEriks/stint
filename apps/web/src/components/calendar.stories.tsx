@@ -6,17 +6,10 @@ import { handlers } from '@/mocks/handlers';
 import { envelopes, ok } from '@/mocks/respond';
 import { ZONE } from '@/mocks/time.mts';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import {
-  desktop,
-  failing,
-  light,
-  phone,
-  screen,
-  tablet,
-  wide,
-  expectOpen,
-  stalled,
-} from '@/mocks/screen';
+import { expectOpen } from '@/mocks/expect';
+import { failing, stalled } from '@/mocks/override';
+import { screen } from '@/mocks/screen';
+import { desktop, light, phone, tablet, wide } from '@/mocks/viewports';
 import { ZOOM_KEY } from '@/lib/client/use-zoom';
 import { Calendar } from './calendar';
 

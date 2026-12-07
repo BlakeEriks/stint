@@ -2,17 +2,11 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account } from '@/mocks/db';
 import { id, ids } from '@/mocks/fixtures';
-import {
-  desktop,
-  expectOpen,
-  expectTitlePinned,
-  failing,
-  light,
-  menuOpen,
-  phone,
-  screen,
-  stalled,
-} from '@/mocks/screen';
+import { menuOpen } from '@/mocks/a11y';
+import { expectOpen, expectTitlePinned } from '@/mocks/expect';
+import { failing, stalled } from '@/mocks/override';
+import { screen } from '@/mocks/screen';
+import { desktop, light, phone } from '@/mocks/viewports';
 import { ClientList } from './client-list';
 
 const meta = {

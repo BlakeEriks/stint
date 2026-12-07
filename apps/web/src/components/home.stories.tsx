@@ -4,18 +4,17 @@ import { account } from '@/mocks/db';
 import { entry, id, ids } from '@/mocks/fixtures';
 import { ZONE } from '@/mocks/time.mts';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { failing, stalled } from '@/mocks/override';
+import { screen } from '@/mocks/screen';
 import {
   desktop,
-  failing,
   light,
   macbook,
   macbook16,
   phone,
-  screen,
-  stalled,
   tablet,
   wide,
-} from '@/mocks/screen';
+} from '@/mocks/viewports';
 import { Home } from './home';
 
 const meta = {
