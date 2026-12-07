@@ -17,7 +17,9 @@ import {
   invoicesCsv,
   measured,
   formatInvoiceNumber,
+  billedElsewhere,
   billingZone,
+  countEntries,
   localDateKey,
   paymentTermsText,
   pickSchedules,
@@ -111,6 +113,30 @@ const highestInvoice = (db: Db) =>
 
 const zoneOf = (db: Db, input: { tz?: string }) =>
   billingZone(db.settings, input.tz ?? ZONE);
+
+/** The route's read of a client's entries on no invoice against a "billed
+ *  elsewhere through" date; undefined for no such client. */
+function elsewhere(db: Db, clientId: unknown, request: Request) {
+  if (!byId(db.clients, clientId)) return undefined;
+  const projects = new Set(
+    db.projects.filter((p) => p.clientId === clientId).map((p) => p.id),
+  );
+  const entries = db.entries.filter(
+    (e) => e.projectId && projects.has(e.projectId) && e.invoiceId === null,
+  );
+  const tz = zoneOf(db, { tz: query(request).get('tz') ?? undefined });
+  return (through: string | null) => {
+    const found = billedElsewhere(entries, through, tz);
+    return {
+      ...found,
+      view: {
+        through: found.through,
+        marks: countEntries(found.marks),
+        unmarks: countEntries(found.unmarks),
+      },
+    };
+  };
+}
 
 /** What a draft takes from New invoice's choices and the preview they make,
  *  on Generate and on every edit. */
@@ -534,11 +560,6 @@ export const handlers = {
       patch.endedAt !== undefined ? patch.endedAt : entry.endedAt,
     );
     if (order) return refuse(order);
-    // `markable`'s filter, then the lock trigger.
-    if (patch.invoicedElsewhere && entry.invoiceId)
-      return refuse(refusals.markInvoiced);
-    if (patch.invoicedElsewhere && !entry.endedAt)
-      return refuse(refusals.markRunning);
     if (
       byId(db.invoices, entry.invoiceId)?.status.match(/sent|paid|void/) &&
       BILLED_LOCK.some((k) => k in patch && patch[k] !== entry[k])
@@ -662,6 +683,29 @@ export const handlers = {
         ...applyArchived(db, await body<Partial<Client>>(request)),
       };
       return ok(schema.Client, db.clients[i]);
+    },
+  ),
+
+  billedElsewhere: http.get(
+    `${API}/clients/:id/billed-elsewhere`,
+    ({ params, request }) => {
+      const against = elsewhere(getDb(), params.id, request);
+      if (!against) return missing('Client');
+      const { view } = against(query(request).get('through'));
+      return ok(schema.BilledElsewhere, view);
+    },
+  ),
+
+  setBilledElsewhere: http.put(
+    `${API}/clients/:id/billed-elsewhere`,
+    async ({ params, request }) => {
+      const against = elsewhere(getDb(), params.id, request);
+      if (!against) return missing('Client');
+      const { through } = await body<{ through: string | null }>(request);
+      const { marks, unmarks } = against(through);
+      for (const e of marks) e.invoicedElsewhere = true;
+      for (const e of unmarks) e.invoicedElsewhere = false;
+      return ok(schema.BilledElsewhere, against(through).view);
     },
   ),
 
