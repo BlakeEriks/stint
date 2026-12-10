@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sub-clients · Clients</title>
+<style>
+/* GENERATED from tokens.json — do not edit by hand. Run `pnpm tokens`. */
+/* The palette for docs/design mockups. Token names are the RAW ones
+   (--bg-primary, --text-muted, --border-subtle), not the Tailwind-stripped
+   utilities the app uses — a mockup writes plain CSS, so there is no prefix
+   collision to work around. */
+
+:root {
+    --bg-recessed: #0A0B0E;
+    --bg-base: #111316;
+    --bg-primary: #181B1F;
+    --bg-elevated: #202328;
+    --bg-hover: #272A30;
+    --bg-active: #2F333A;
+    --text-strong: #F9FAFD;
+    --text-primary: #CACED7;
+    --text-muted: #A0A7B4;
+    --text-subtle: #8F96A4;
+    --text-placeholder: #8F96A4;
+    --text-on-accent: #111316;
+    --text-on-danger: #111316;
+    --overlay: #05060899;
+    --border-grid: #272A30;
+    --border-subtle: #2F333A;
+    --border-default: #393E48;
+    --border-control: #666D79;
+    --border-focus: #ABB1BD;
+    --accent-default: #52FC43;
+    --accent-hover: #8EFD83;
+    --accent-active: #3FE231;
+    --accent-subtle: #0E4B09;
+    --accent-muted: #1B3518;
+    --timer-running: #52FC43;
+    --timer-idle: #666D79;
+    --timer-warning: #5CABF2;
+    --success: #36C52A;
+    --mark: #36C52A;
+    --warning: #5CABF2;
+    --warning-muted: #162B40;
+    --danger: #F64B66;
+    --danger-muted: #471F23;
+    --info: #6D7FAE;
+
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.40), 0 2px 10px rgba(0,0,0,0.34);
+    --shadow-float: 0 2px 4px rgba(0,0,0,0.44), 0 8px 24px rgba(0,0,0,0.40);
+    --shadow-halo-running: 0 0 0 3px color-mix(in oklab, var(--timer-running) 18%, transparent);
+
+    --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --motion-instant: 90ms;
+    --motion-quick: 160ms;
+    --motion-move: 380ms;
+    --motion-count: 900ms;
+    --motion-rise: 3px;
+    --motion-enter: 360ms;
+    --motion-travel: 48px;
+    --ease-standard: cubic-bezier(0.2, 0, 0.2, 1);
+    --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+    --ease-overshoot: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+    --mark-bound-width: 0.09em;
+    --mark-bound-height: 1.05em;
+    --mark-bound-gap: 0.18em;
+    --mark-bound-radius: 999px;
+    --mark-tm-size: 0.6;
+    --mark-tm-rise: 0.35em;
+    --mark-tm-opacity: 0.5;
+
+    --proj-1: #DA8188;
+    --proj-2: #D38B59;
+    --proj-3: #B49D46;
+    --proj-4: #42B59A;
+    --proj-5: #35AFC9;
+    --proj-6: #6EA1E2;
+    --proj-7: #A390DC;
+    --proj-8: #C984BA;
+
+    --cat-1: #64A3E3;
+    --cat-2: #F6964E;
+
+    --print-ground: #FFFFFF;
+    --print-ink: #1A1C21;
+    --print-muted: #626875;
+    --print-faint: #707784;
+    --print-rule: #D1D5DD;
+    --print-hairline: #E4E6EC;
+    --print-band: #F2F3F6;
+    --print-void: #E9504D;
+    --print-accent: #315424;
+}
+
+[data-theme="light"] {
+    --bg-recessed: #E8E2D8;
+    --bg-base: #EEE9E0;
+    --bg-primary: #F4F0E8;
+    --bg-elevated: #FAF6EF;
+    --bg-hover: #DED8CD;
+    --bg-active: #D1CABE;
+    --text-strong: #0B0A09;
+    --text-primary: #2D2A25;
+    --text-muted: #565149;
+    --text-subtle: #635E56;
+    --text-placeholder: #6D685F;
+    --text-on-accent: #FFFFFF;
+    --text-on-danger: #FFFFFF;
+    --overlay: #1B1E2799;
+    --border-grid: #DED8CD;
+    --border-subtle: #D1CABE;
+    --border-default: #C1BDB5;
+    --border-control: #938E86;
+    --border-focus: #4C4841;
+    --accent-default: #315424;
+    --accent-hover: #2A491E;
+    --accent-active: #233F19;
+    --accent-subtle: #4A783A;
+    --accent-muted: #E0EFDB;
+    --timer-running: #3A632C;
+    --timer-idle: #938E86;
+    --timer-warning: #1C6DAD;
+    --success: #457036;
+    --mark: #457036;
+    --warning: #1C6DAD;
+    --warning-muted: #E3EEF8;
+    --danger: #C21F43;
+    --danger-muted: #FFEBEB;
+    --info: #4A5A85;
+
+    --shadow-card: 0 1px 2px rgba(16,18,26,0.06), 0 2px 8px rgba(16,18,26,0.07);
+    --shadow-float: 0 2px 4px rgba(16,18,26,0.08), 0 8px 24px rgba(16,18,26,0.10);
+    --shadow-halo-running: 0 0 0 3px color-mix(in oklab, var(--timer-running) 22%, transparent);
+}
+
+/* ── The type scale ────────────────────────────────────────────────
+   One class per role, same as the app's @utility set. A mockup names a
+   role (type-amount) and never assembles one, so a doc cannot invent a
+   size the product does not have. */
+.type-timer {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    @media (width >= 40rem) { font-size: 30px; }
+    font-variant-numeric: tabular-nums;
+}
+
+.type-title {
+    font-family: var(--font-sans);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+}
+
+.type-hero {
+    font-family: var(--font-sans);
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    @media (width >= 40rem) { font-size: 44px; }
+}
+
+.type-figure {
+    font-family: var(--font-mono);
+    font-size: 30px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.type-figure-hero {
+    font-family: var(--font-mono);
+    font-size: 40px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.type-lede {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 400;
+    @media (width >= 40rem) { font-size: 17px; }
+}
+
+.type-display {
+    font-family: var(--font-sans);
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    @media (width >= 40rem) { font-size: 28px; }
+}
+
+.type-section {
+    font-family: var(--font-sans);
+    font-size: 18px;
+    font-weight: 500;
+}
+
+.type-heading {
+    font-family: var(--font-sans);
+    font-size: 16.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.type-body {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 400;
+}
+
+.type-control {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.type-support {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.type-amount {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.type-amount-hero {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.type-duration {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.type-meta {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.type-meta-strong {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.type-wordmark {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+}
+
+.type-wordmark-small {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+}
+
+.type-nav {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.type-region-head {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+.type-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.type-badge {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* ── The mark ──────────────────────────────────────────────────────
+   `|Stint|™` — green bounds, the letters in the text color.
+   Set a font-size on .mark and everything scales from it. */
+.mark {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+.mark::before,
+.mark::after {
+    content: '';
+    display: inline-block;
+    flex: none;
+    width: max(1px, round(var(--mark-bound-width), 1px));
+    height: var(--mark-bound-height);
+    margin: 0 var(--mark-bound-gap);
+    border-radius: var(--mark-bound-radius);
+    background: var(--mark);
+}
+/* `<span class="mark">Stint<span class="mark-tm">™</span></span>`: `order`
+   moves the ™ past the closing bound, which is the ::after. */
+.mark-tm {
+    order: 1;
+    flex: none;
+    font-size: calc(var(--mark-tm-size) * 1em);
+    line-height: 1;
+    letter-spacing: 0;
+    opacity: var(--mark-tm-opacity);
+    translate: 0 calc(-1 * var(--mark-tm-rise) / var(--mark-tm-size));
+}
+</style>
+<style>
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg-recessed); color: var(--text-primary); padding: 16px; font-family: var(--font-sans); }
+button { font: inherit; color: inherit; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--border-default); border-radius: 6px; overflow: hidden; }
+.seg button { background: transparent; border: 0; padding: 6px 10px; color: var(--text-muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--bg-active); color: var(--text-strong); }
+.seg[hidden] { display: none; }
+.caption { color: var(--text-muted); margin-bottom: 14px; max-width: 900px; min-height: 20px; }
+.caption b { color: var(--text-strong); font-weight: 500; }
+.app { max-width: 1180px; background: var(--bg-base); border: 1px solid var(--border-subtle); border-radius: 16px; box-shadow: var(--shadow-float); overflow: hidden; }
+.phone .app { max-width: 390px; }
+.top { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; }
+.top .mark { color: var(--text-strong); font-size: 14px; }
+.top .who { color: var(--text-subtle); }
+.row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; padding: 0 16px 16px; }
+.phone .row { grid-template-columns: 1fr; padding: 0 8px 8px; }
+.rail { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
+.phone .rail { display: none; }
+.rail span { padding: 8px 12px; border-radius: 6px; color: var(--text-muted); }
+.rail span.on { background: var(--bg-elevated); color: var(--text-strong); }
+.panel { position: relative; background: var(--bg-primary); border: 1px solid var(--border-subtle); border-radius: 12px; box-shadow: var(--shadow-card); padding: 20px; min-height: 620px; }
+.phone .panel { padding: 14px; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-bottom: 8px; }
+.head h1 { color: var(--text-strong); }
+.btn { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--border-default); background: var(--bg-elevated); color: var(--text-strong); display: inline-flex; align-items: center; gap: 6px; cursor: default; white-space: nowrap; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-muted); height: 30px; padding: 0 8px; }
+.btn.accent { background: var(--accent-default); border-color: var(--accent-default); color: var(--text-on-accent); }
+/* Hover: every control answers the pointer, as in the app. */
+.btn, .chip, .prow, .shead, .mrow, .opt, .erow, .pill, .sw, .pen { transition: background var(--motion-instant) var(--ease-standard), color var(--motion-instant) var(--ease-standard), border-color var(--motion-instant) var(--ease-standard), outline-color var(--motion-instant) var(--ease-standard); }
+.btn, .chip, .prow, .shead, .mrow, .opt, .erow, .pill, .sw { cursor: pointer; }
+.btn:hover { background: var(--bg-hover); }
+.btn.ghost:hover { background: var(--bg-hover); color: var(--text-strong); }
+.btn.accent:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.pen { flex: none; color: var(--text-subtle); }
+
+/* The pip: a client's or a sub-client's color. No color is the hollow ring. */
+.pip { flex: none; width: 9px; height: 9px; border-radius: 999px; background: var(--c); }
+.pip.none { background: transparent; border: 1.5px solid var(--border-control); }
+
+/* Clients */
+.client { border-top: 1px solid var(--border-subtle); }
+.client:first-of-type { border-top: 0; }
+.chead { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0 8px; }
+.chead .pip { margin-top: 7px; }
+.chead .who { flex: 1; min-width: 0; }
+.chead h2 { color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chead h2.quiet { color: var(--text-muted); }
+.chead p, .sub p { color: var(--text-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbody { padding: 0 0 12px 21px; }
+.prow { display: flex; align-items: center; gap: 12px; margin: 0 -8px; padding: 10px 8px; border-radius: 6px; box-shadow: 0 -1px 0 var(--border-grid); }
+.prow:hover { background: var(--bg-hover); }
+.prow:hover .pen, .shead:hover .pen { color: var(--text-strong); }
+.cbody > .prow:first-child, .sbody > .prow:first-child { box-shadow: none; }
+.prow .name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow .rate { flex: none; color: var(--text-muted); }
+.prow .rate.own { color: var(--text-strong); }
+/* A sub-client is a band with its pip, as a small client heading; its
+   projects hang from a guide line beneath it. A project is a plain row. */
+.sub { margin-top: 10px; }
+.shead { display: flex; align-items: flex-start; gap: 10px; margin: 0 -8px; padding: 8px 8px 8px 12px; border-radius: 8px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); }
+.shead:hover { background: var(--bg-hover); border-color: var(--border-default); }
+.shead .pen { margin-top: 5px; }
+.shead .pip { margin-top: 6px; }
+.shead .who { flex: 1; min-width: 0; }
+.shead .nm { color: var(--text-strong); display: flex; align-items: center; gap: 8px; }
+.sbody { margin: 2px 0 0 8px; padding-left: 19px; border-left: 1px solid var(--border-default); }
+.badge { color: var(--text-subtle); }
+.adds { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 0 -8px; }
+.none-yet { color: var(--text-subtle); padding: 4px 0; }
+
+/* Dialog */
+.scrim { position: absolute; inset: 0; background: var(--overlay); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; border-radius: 12px; }
+.dialog { background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: 12px; box-shadow: var(--shadow-float); padding: 20px; max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 16px; }
+.dialog h2 { color: var(--text-strong); }
+.dialog .lede { color: var(--text-muted); margin-top: 4px; }
+.f { display: flex; flex-direction: column; gap: 6px; }
+.f > span { color: var(--text-subtle); }
+.f > small { color: var(--text-subtle); }
+.in { height: 36px; border: 1px solid var(--border-control); border-radius: 6px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; color: var(--text-strong); background: var(--bg-primary); }
+.in.empty { color: var(--text-placeholder); }
+.in.focus { border-color: var(--border-focus); }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.sw { width: 28px; height: 28px; border-radius: 999px; background: var(--c); border: 2px solid transparent; outline: 2px solid transparent; outline-offset: 2px; }
+.sw.no { background: transparent; border: 1.5px solid var(--border-control); }
+.sw:hover { outline-color: var(--border-control); }
+.sw.sel { outline-color: var(--border-focus); }
+.sw.used { opacity: .4; }
+.foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+</style>
+</head>
+<body>
+<div class="bar type-control">
+  <div class="seg" id="screen"></div>
+  <div class="seg" id="state"></div>
+  <div class="seg" id="client"></div>
+  <div class="seg" id="size"><button data-v="desktop" aria-pressed="true">Desktop</button><button data-v="phone">Phone</button></div>
+  <div class="seg" id="theme"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light">Light</button></div>
+</div>
+<p class="caption type-support" id="caption"></p>
+<div class="app">
+  <div class="top"><span class="mark">Stint<span class="mark-tm">™</span></span><span class="who type-support">Sam Rivera</span></div>
+  <div class="row">
+    <nav class="rail type-control" id="rail"></nav>
+    <main class="panel" id="panel"></main>
+  </div>
+</div>
+<script>
+/* The seeded account (apps/web/src/mocks/fixtures.ts): Northwind Trading at
+   $150, Meridian Labs on the $125 default, Byrne Studio at $110 with no
+   color. The seed has no sub-clients, so these three are new to it. */
+const NW = { name: 'Northwind Trading', rate: 150, get c() { return cur.client === 'blue' ? 'var(--proj-6)' : null; } };
+const CASCADE = { name: 'Cascade Outfitters', c: 'var(--proj-4)', rate: null,
+  projects: [['Warehouse dashboard', null], ['Returns portal', null]] };
+const PINE = { name: 'Pinecrest Foods', c: 'var(--proj-2)', rate: 165,
+  projects: [['Rush: peak season fixes', 195], ['Order tracking', null]] };
+const ALDER = { name: 'Alder Supply', c: 'var(--proj-4)', rate: null,
+  projects: [['Label printing', null]] };
+const JUNIPER = { name: 'Juniper Home', c: 'var(--proj-8)', rate: null, archived: true, projects: [] };
+const SUBS = { none: [], one: [CASCADE], many: [CASCADE, PINE, ALDER, JUNIPER] };
+const DIRECT = {
+  none: [['Warehouse dashboard', null], ['Rush: peak season fixes', 195]],
+  one: [['Rush: peak season fixes', 195]],
+  many: [['Account planning', null]],
+};
+
+const SCREENS = [['clients', 'Clients'], ['add', 'Add sub-client']];
+const STATES = [['none', 'No sub-clients'], ['one', 'One'], ['many', 'Many']];
+const CLIENT = [['none', 'Client: no color'], ['blue', 'Client: blue']];
+const CAPTIONS = {
+  clients: 'A sub-client is a band with its pip; its projects hang from the line beneath it. The client\'s own projects are plain rows above.',
+  add: 'The form opens on the first color neither the client nor a sibling uses. A faded swatch is one already in use.',
+};
+const cur = { screen: 'clients', state: 'many', client: 'none', size: 'desktop', theme: 'dark' };
+const PEN = '<svg class="pen" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+
+const $ = (id) => document.getElementById(id);
+const money = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pip = (c) => c ? `<span class="pip" style="--c:${c}"></span>` : '<span class="pip none"></span>';
+const plus = (label) => `<span class="btn ghost type-control">+ ${label}</span>`;
+
+function seg(id, items, key) {
+  $(id).innerHTML = items.map(([v, l]) => `<button data-v="${v}" aria-pressed="${cur[key] === v}">${l}</button>`).join('');
+  $(id).onclick = (e) => { const b = e.target.closest('button'); if (b) { cur[key] = b.dataset.v; draw(); } };
+}
+
+/* A project's rate: its own, else the nearest one above it, named. */
+function rate(own, sub) {
+  if (own != null) return `<span class="rate own type-duration">${money(own)}/hr</span>`;
+  const r = sub && sub.rate != null ? sub.rate : NW.rate;
+  return `<span class="rate type-duration">${money(r)}/hr</span>`;
+}
+const prow = ([name, own], sub) => `<div class="prow">
+  <span class="name type-control">${name}</span>${rate(own, sub)}${PEN}</div>`;
+const subRate = (s) => s.archived ? '' : s.rate != null ? `${money(s.rate)}/hr` : `${money(NW.rate)}/hr · Northwind Trading's rate`;
+
+function otherClients() {
+  return `<section class="client"><div class="chead">${pip('var(--proj-7)')}<div class="who"><h2 class="type-heading">Meridian Labs</h2><p class="type-support">$125.00/hr · default</p></div><span class="btn ghost type-control">Edit</span></div>
+    <div class="cbody"><div class="prow"><span class="name type-control">Data pipeline audit</span><span class="rate type-duration">$125.00/hr</span></div>
+    <div class="adds">${plus('Project')}${plus('Sub-client')}${plus('Expense')}</div></div></section>
+  <section class="client"><div class="chead">${pip(null)}<div class="who"><h2 class="type-heading">Byrne Studio</h2><p class="type-support">$110.00/hr</p></div><span class="btn ghost type-control">Edit</span></div>
+    <div class="cbody"><div class="prow"><span class="name type-control">Brand site rebuild</span><span class="rate type-duration">$110.00/hr</span></div>
+    <div class="adds">${plus('Project')}${plus('Sub-client')}${plus('Expense')}</div></div></section>
+  <section class="client"><div class="chead">${pip(null)}<div class="who"><h2 class="type-heading quiet">No client</h2><p class="type-support">Not assigned to a client</p></div></div>
+    <div class="cbody"><div class="prow"><span class="name type-control">Admin and invoicing</span></div><div class="adds">${plus('Project')}</div></div></section>`;
+}
+
+function clients() {
+  const subs = SUBS[cur.state], direct = DIRECT[cur.state];
+  const body = direct.map((p) => prow(p, null)).join('') + subs.map((s) => `<div class="sub">
+      <div class="shead">${pip(s.c)}<div class="who"><div class="nm type-control">${s.name}${s.archived ? '<span class="badge type-badge">Archived</span>' : ''}</div>
+        <p class="type-support">${subRate(s)}</p></div>${s.archived ? '<span class="btn ghost type-control">Restore</span>' : PEN}</div>
+      ${s.archived ? '' : `<div class="sbody">${s.projects.map((p) => prow(p, s)).join('')}<div class="adds">${plus('Project')}</div></div>`}
+    </div>`).join('') + `<div class="adds">${plus('Project')}${plus('Sub-client')}${plus('Expense')}</div>`;
+  return `<div class="head"><h1 class="type-title">Clients</h1><span class="btn type-control">+ Client</span></div>
+    <section class="client"><div class="chead">${pip(NW.c)}<div class="who"><h2 class="type-heading">${NW.name}</h2>
+      <p class="type-support">$150.00/hr · ap@northwind.test</p></div><span class="btn ghost type-control">Edit</span></div>
+      <div class="cbody">${body}</div></section>${otherClients()}`;
+}
+
+function add() {
+  /* In use: the client's own color, then each sibling's. */
+  const used = (NW.c ? [6] : []).concat(SUBS[cur.state].map((s) => Number(s.c.match(/\d/)[0])));
+  const first = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => !used.includes(n));
+  const sw = [1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
+    `<span class="sw${n === first ? ' sel' : ''}${used.includes(n) ? ' used' : ''}" style="--c:var(--proj-${n})"></span>`).join('');
+  return clients() + `<div class="scrim"><div class="dialog">
+    <div><h2 class="type-heading">Add a sub-client</h2>
+      <p class="lede type-support">Northwind Trading pays. A sub-client is who the work is for.</p></div>
+    <label class="f"><span class="type-label">Name</span><div class="in focus empty type-control">Acme Corp</div></label>
+    <label class="f"><span class="type-label">Hourly rate</span><div class="in empty type-control">150.00</div>
+      <small class="type-support">Blank bills at Northwind Trading's $150.00.</small></label>
+    <div class="f"><span class="type-label">Color</span><div class="swatches"><span class="sw no"></span>${sw}</div></div>
+    <div class="foot"><span class="btn ghost type-control">Cancel</span><span class="btn accent type-control">Add sub-client</span></div>
+  </div></div>`;
+}
+
+function draw() {
+  seg('screen', SCREENS, 'screen'); seg('state', STATES, 'state'); seg('client', CLIENT, 'client');
+  for (const k of ['size', 'theme']) for (const b of $(k).children) b.setAttribute('aria-pressed', b.dataset.v === cur[k]);
+  document.documentElement.dataset.theme = cur.theme;
+  document.body.classList.toggle('phone', cur.size === 'phone');
+  $('caption').innerHTML = CAPTIONS[cur.screen];
+  const at = { clients: 'Clients', add: 'Clients', home: 'Home', invoice: 'Invoices' }[cur.screen];
+  $('rail').innerHTML = ['Home', 'Calendar', 'Clients', 'Invoices', 'Settings'].map((l) => `<span class="${l === at ? 'on' : ''}">${l}</span>`).join('');
+  $('panel').innerHTML = { clients, add }[cur.screen]();
+}
+for (const k of ['size', 'theme']) $(k).onclick = (e) => { const b = e.target.closest('button'); if (b) { cur[k] = b.dataset.v; draw(); } };
+draw();
+</script>
+</body>
+</html>
