@@ -48,23 +48,29 @@ invoice to the client covers every sub-client's time. Assessment:
 
 **Clients**
 
-- **A client's own projects** are plain rows under its heading, as today.
-- **A sub-client** is a raised band below them: its pip, its name, and its
-  rate, or the client's rate named as the client's. Clicking the band edits
-  it; a pencil on the right says so.
+- **A client's heading** keeps its pip, name and rate, with `Edit` alone on
+  the right.
+- **A client's own projects** are plain rows under its heading, as today,
+  each with its rate and where the rate comes from.
+- **A sub-client** is a raised band below them, in name order: its pip, its
+  name, and its rate, or the client's rate marked "from client". Clicking
+  the band edits it; a pencil on the right says so.
 - **A sub-client's projects** hang from a vertical line beneath its band,
-  with a `+ Project` button at the foot of the line.
+  ending in `+ Project`. A project billing at its sub-client's rate says
+  "from sub-client".
 - **An archived sub-client** is its band alone, with an Archived badge and
   Restore.
-- **The client's add row** gains `+ Sub-client` between `+ Project` and
-  `+ Expense`. With no sub-clients, this button is the only thing new.
+- **A client's expenses** follow its sub-clients.
+- **Each client's section ends with its adds**: `+ Project`,
+  `+ Sub-client`, `+ Expense`. They move there from the heading, for every
+  client. "No client" ends with `+ Project`.
 - **Hover** lightens a project row or a band and brightens its pencil.
 - **A client with no color** shows the hollow ring, on its heading and on
   everything billed to it directly.
 
-**Add a sub-client**
+**New sub-client**
 
-- A dialog titled "Add a sub-client", with the line "Northwind Trading pays.
+- A dialog titled "New sub-client", with the line "Northwind Trading pays.
   A sub-client is who the work is for." naming the client.
 - **Name**, then **Hourly rate** with the hint "Blank bills at Northwind
   Trading's $150.00.", then **Color**.
@@ -72,15 +78,25 @@ invoice to the client covers every sub-client's time. Assessment:
   uses. A swatch already in use is faded and can still be picked.
 - **Cancel** and **Add sub-client**.
 
+**Edit project**
+
+- **Client** lists each client with its sub-clients indented beneath it,
+  each with its pip. Picking a sub-client moves the project under it.
+- A project under a sub-client shows the sub-client's name, then the
+  client's, in the field.
+- **Hourly rate**'s hint reads "Defaults to the sub-client's rate." under a
+  sub-client.
+
 **Home**
 
-- **The running timer's project pill**, each of today's entries and each row
-  of the project picker lead with the sub-client's pip.
-- **An entry's second line** reads project, then sub-client. The picker's
-  rows show the sub-client's name on the right.
-- **This month's strip and legend** give each sub-client its own segment
-  and name; the client's direct time is its own segment under the client's
-  name.
+- **Today's entries**, **the week's bars**, **the month's strip** and
+  **today's timeline** take the sub-client's color.
+- **The month's legend** names each sub-client beside its pip; the client's
+  direct time is its own segment under the client's name.
+- **The running timer's project tag** in the dock leads with the
+  sub-client's pip.
+- **The project picker** leads each row with the sub-client's pip and names
+  the sub-client on the right.
 - **A project directly under a client** shows the client's pip and name.
 
 **New invoice**
@@ -97,8 +113,7 @@ invoice to the client covers every sub-client's time. Assessment:
   by project among them.
 
 The menu bar and the phone app change only the pip's color and the name
-beside it. The project dialog's client field, which is how a project moves
-under a sub-client, was not drafted; the plan settles it.
+beside it.
 
 ## User Scenarios & Testing *(mandatory)*
 

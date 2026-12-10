@@ -352,183 +352,247 @@ button { font: inherit; color: inherit; }
 .seg { display: inline-flex; border: 1px solid var(--border-default); border-radius: 6px; overflow: hidden; }
 .seg button { background: transparent; border: 0; padding: 6px 10px; color: var(--text-muted); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--bg-active); color: var(--text-strong); }
-.seg[hidden] { display: none; }
 .caption { color: var(--text-muted); margin-bottom: 14px; max-width: 900px; min-height: 20px; }
 .caption b { color: var(--text-strong); font-weight: 500; }
-.app { max-width: 1180px; background: var(--bg-base); border: 1px solid var(--border-subtle); border-radius: 16px; box-shadow: var(--shadow-float); overflow: hidden; }
-.phone .app { max-width: 390px; }
-.top { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; }
-.top .mark { color: var(--text-strong); font-size: 14px; }
-.top .who { color: var(--text-subtle); }
-.row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; padding: 0 16px 16px; }
-.phone .row { grid-template-columns: 1fr; padding: 0 8px 8px; }
-.rail { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
-.phone .rail { display: none; }
-.rail span { padding: 8px 12px; border-radius: 6px; color: var(--text-muted); }
-.rail span.on { background: var(--bg-elevated); color: var(--text-strong); }
-.panel { position: relative; background: var(--bg-primary); border: 1px solid var(--border-subtle); border-radius: 12px; box-shadow: var(--shadow-card); padding: 20px; min-height: 620px; }
-.phone .panel { padding: 14px; }
-.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-bottom: 8px; }
-.head h1 { color: var(--text-strong); }
-.btn { height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--border-default); background: var(--bg-elevated); color: var(--text-strong); display: inline-flex; align-items: center; gap: 6px; cursor: default; white-space: nowrap; }
-.btn.ghost { background: transparent; border-color: transparent; color: var(--text-muted); height: 30px; padding: 0 8px; }
-.btn.accent { background: var(--accent-default); border-color: var(--accent-default); color: var(--text-on-accent); }
-/* Hover: every control answers the pointer, as in the app. */
-.btn, .chip, .prow, .shead, .mrow, .opt, .erow, .pill, .sw, .pen { transition: background var(--motion-instant) var(--ease-standard), color var(--motion-instant) var(--ease-standard), border-color var(--motion-instant) var(--ease-standard), outline-color var(--motion-instant) var(--ease-standard); }
-.btn, .chip, .prow, .shead, .mrow, .opt, .erow, .pill, .sw { cursor: pointer; }
+
+/* The app's frame: the rail, the page with the timer dock under it, and
+   the side column with the inbox and today's timeline. */
+.app { position: relative; max-width: 1240px; background: var(--bg-recessed); border: 1px solid var(--border-subtle); border-radius: 16px; box-shadow: var(--shadow-float); overflow: hidden; display: grid; grid-template-columns: 180px minmax(0, 1fr) 230px; }
+.phone .app { max-width: 390px; grid-template-columns: 1fr; }
+.rail { padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; }
+.phone .rail { flex-direction: row; align-items: center; padding: 10px; }
+.rail .mark { color: var(--text-strong); font-size: 18px; margin: 0 0 14px 4px; text-transform: none; }
+.phone .rail .mark { margin: 0 8px 0 0; font-size: 15px; }
+.rail a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: var(--text-muted); cursor: pointer; }
+.phone .rail a { padding: 6px 8px; }
+.phone .rail a:not(.on) { display: none; }
+.rail a:hover { background: var(--bg-hover); color: var(--text-strong); }
+.rail a.on { background: var(--bg-elevated); color: var(--text-strong); }
+.ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mid { padding: 10px 0; min-width: 0; }
+.phone .mid { padding: 0 8px 8px; }
+.page { background: var(--bg-primary); border: 1px solid var(--border-subtle); border-radius: 12px; box-shadow: var(--shadow-card); padding: 4px 20px 16px; min-height: 560px; }
+.phone .page { padding: 2px 12px 12px; }
+.btn { height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border-default); background: var(--bg-elevated); color: var(--text-strong); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; transition: background var(--motion-instant) var(--ease-standard), color var(--motion-instant) var(--ease-standard); }
 .btn:hover { background: var(--bg-hover); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-muted); height: 28px; padding: 0 8px; }
 .btn.ghost:hover { background: var(--bg-hover); color: var(--text-strong); }
+.btn.accent { background: var(--accent-default); border-color: var(--accent-default); color: var(--text-on-accent); }
 .btn.accent:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-.pen { flex: none; color: var(--text-subtle); }
 
-/* The pip: a client's or a sub-client's color. No color is the hollow ring. */
-.pip { flex: none; width: 9px; height: 9px; border-radius: 999px; background: var(--c); }
+/* The pip: a client's or a sub-client's color. No color is the hollow
+   ring. Pickers and tags draw it as a small square, as the app does. */
+.pip { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--c); }
 .pip.none { background: transparent; border: 1.5px solid var(--border-control); }
+.pip.sq { width: 7px; height: 7px; border-radius: 2px; }
+.pip.sq.none { background: var(--border-control); border: 0; }
 
-/* Home */
-.timer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-elevated); box-shadow: var(--shadow-halo-running); }
-.timer .task { flex: 1 1 200px; min-width: 0; color: var(--text-strong); }
-.pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border-default); border-radius: 999px; color: var(--text-primary); max-width: 100%; }
-.pill:hover { background: var(--bg-hover); border-color: var(--border-control); }
-.pill span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.timer .clock { color: var(--timer-running); }
-.cols { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; margin-top: 20px; align-items: start; }
-.phone .cols { grid-template-columns: 1fr; }
-.lab { color: var(--text-subtle); margin-bottom: 6px; }
-.erow { display: flex; align-items: center; gap: 12px; margin: 0 -8px; padding: 10px 8px; border-radius: 6px; box-shadow: 0 -1px 0 var(--border-grid); }
-.erow:first-of-type { box-shadow: none; }
-.erow:hover { background: var(--bg-hover); }
-.erow .t { flex: 1; min-width: 0; }
-.erow .t div { color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.erow .t small { color: var(--text-subtle); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.erow .d { color: var(--text-muted); flex: none; }
-.menu { border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-elevated); box-shadow: var(--shadow-float); padding: 6px; }
-.mrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; }
-.mrow.on { background: var(--bg-active); }
+.dock { margin-top: 10px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-primary); position: relative; }
+.dock .what { flex: 1; min-width: 0; height: 36px; border: 1px solid var(--border-control); border-radius: 6px; display: flex; align-items: center; padding: 0 12px; color: var(--text-placeholder); }
+.dock .task { flex: 1; min-width: 0; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock .live { width: 8px; height: 8px; border-radius: 999px; background: var(--timer-running); box-shadow: var(--shadow-halo-running); flex: none; }
+.tag { height: 24px; padding: 0 10px; border: 1px solid var(--border-default); border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); max-width: 190px; cursor: pointer; transition: background var(--motion-instant) var(--ease-standard); }
+.tag.unset { border-style: dashed; }
+.tag:hover { background: var(--bg-hover); color: var(--text-strong); }
+.tag span:last-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock .clock { color: var(--timer-idle); }
+.dock .clock.run { color: var(--timer-running); }
+.dock .go { width: 30px; height: 30px; border-radius: 6px; flex: none; border: 1px solid var(--border-default); background: var(--bg-elevated); }
+.dock .go.stop { background: var(--accent-default); border-color: var(--accent-default); }
+
+.side { padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.phone .side { display: none; }
+.side h3 { color: var(--text-muted); display: flex; justify-content: space-between; padding: 4px 2px; }
+.card { border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-primary); padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.card b { color: var(--text-strong); font-weight: 400; }
+.card span { color: var(--text-muted); }
+.day { border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-primary); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.blk { border-left: 2px solid var(--c); background: var(--bg-elevated); border-radius: 4px; padding: 6px 8px; cursor: pointer; transition: background var(--motion-instant) var(--ease-standard); }
+.blk.none { border-left-color: var(--border-control); }
+.blk:hover { background: var(--bg-hover); }
+.blk div { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blk small { color: var(--text-subtle); }
+
+/* A menu: the project picker, and a dialog's select. */
+.menu { border: 1px solid var(--border-control); border-radius: 8px; background: var(--bg-elevated); box-shadow: var(--shadow-float); padding: 4px; }
+.mrow { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 5px; cursor: pointer; transition: background var(--motion-instant) var(--ease-standard); }
 .mrow:hover { background: var(--bg-hover); }
 .mrow .n { flex: 1; min-width: 0; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mrow .w { color: var(--text-subtle); flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrow .w { color: var(--text-subtle); flex: none; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrow.quiet .n { color: var(--text-subtle); }
-.strip { display: flex; height: 10px; border-radius: 999px; overflow: hidden; margin: 8px 0 10px; }
+.mrow.in { padding-left: 26px; }
+.mrow.rule { border-top: 1px solid var(--border-subtle); border-radius: 0 0 5px 5px; margin-top: 4px; padding-top: 9px; }
+.tick { color: var(--text-muted); flex: none; }
+/* Home */
+.grid { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); border-bottom: 1px solid var(--border-subtle); }
+.phone .grid { grid-template-columns: 1fr; }
+.cell { padding: 14px 0; min-width: 0; }
+.grid .cell + .cell { padding-left: 20px; margin-left: 4px; border-left: 1px solid var(--border-subtle); }
+.phone .grid .cell + .cell { padding-left: 0; margin-left: 0; border-left: 0; border-top: 1px solid var(--border-subtle); }
+.rh { color: var(--text-muted); display: block; margin-bottom: 10px; }
+.lab { color: var(--text-subtle); display: block; }
+.fig { color: var(--text-strong); display: flex; align-items: baseline; gap: 8px; margin: 2px 0 14px; }
+.fig small { color: var(--text-subtle); }
+.erow { display: flex; align-items: center; gap: 10px; margin: 0 -8px; padding: 8px; border-radius: 6px; box-shadow: 0 -1px 0 var(--border-grid); cursor: pointer; transition: background var(--motion-instant) var(--ease-standard); }
+.erow:first-of-type { box-shadow: none; }
+.erow:hover { background: var(--bg-hover); }
+.erow .t { flex: 1; min-width: 0; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erow .d { color: var(--text-muted); flex: none; }
+.bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; align-items: end; height: 150px; border-bottom: 1px solid var(--border-default); }
+.col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; max-width: 44px; width: 100%; justify-self: center; }
+.col b { color: var(--text-subtle); font-weight: 400; text-align: center; margin-bottom: 4px; }
+.col i { display: block; background: var(--c); }
+.col i.none { background: var(--border-control); }
+.col i:first-of-type { border-radius: 4px 4px 0 0; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; text-align: center; color: var(--text-subtle); padding-top: 8px; }
+.days span.on { color: var(--text-strong); }
+.month { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 0 24px; padding: 14px 0 6px; }
+.phone .month { grid-template-columns: 1fr; }
+.strip { display: flex; height: 6px; border-radius: 999px; overflow: hidden; margin: 14px 0 10px; }
 .strip i { background: var(--c); }
 .strip i.none { background: var(--border-control); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); }
-.legend b { color: var(--text-strong); font-weight: 400; }
-
+.legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); cursor: pointer; }
+.legend span:hover { color: var(--text-strong); }
+.dock .menu { position: absolute; z-index: 3; bottom: 54px; left: 38%; width: 300px; }
+.phone .dock .menu { left: 8px; right: 8px; width: auto; }
+.phone .dock .tag { display: none; }
 </style>
 </head>
 <body>
 <div class="bar type-control">
   <div class="seg" id="state"></div>
+  <div class="seg" id="picker"></div>
   <div class="seg" id="client"></div>
   <div class="seg" id="size"><button data-v="desktop" aria-pressed="true">Desktop</button><button data-v="phone">Phone</button></div>
   <div class="seg" id="theme"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light">Light</button></div>
 </div>
-<p class="caption type-support" id="caption"></p>
+<p class="caption type-support">Every pip is the sub-client's: today's entries, the week's bars, the month's strip and legend, the running timer's project tag, the picker, and today's timeline. Work directly under a client keeps the client's.</p>
 <div class="app">
-  <div class="top"><span class="mark">Stint<span class="mark-tm">™</span></span><span class="who type-support">Sam Rivera</span></div>
-  <div class="row">
-    <nav class="rail type-control" id="rail"></nav>
-    <main class="panel" id="panel"></main>
+  <nav class="rail type-nav" id="rail"></nav>
+  <div class="mid">
+    <main class="page" id="page"></main>
+    <div class="dock" id="dock"></div>
   </div>
+  <aside class="side" id="side"></aside>
 </div>
 <script>
-/* The seeded account (apps/web/src/mocks/fixtures.ts): Northwind Trading at
-   $150, Meridian Labs on the $125 default, Byrne Studio at $110 with no
-   color. The seed has no sub-clients, so these three are new to it. */
-const NW = { name: 'Northwind Trading', rate: 150, get c() { return cur.client === 'blue' ? 'var(--proj-6)' : null; } };
-const CASCADE = { name: 'Cascade Outfitters', c: 'var(--proj-4)', rate: null,
-  projects: [['Warehouse dashboard', null], ['Returns portal', null]] };
-const PINE = { name: 'Pinecrest Foods', c: 'var(--proj-2)', rate: 165,
-  projects: [['Rush: peak season fixes', 195], ['Order tracking', null]] };
-const ALDER = { name: 'Alder Supply', c: 'var(--proj-4)', rate: null,
-  projects: [['Label printing', null]] };
-const JUNIPER = { name: 'Juniper Home', c: 'var(--proj-8)', rate: null, archived: true, projects: [] };
-const SUBS = { none: [], one: [CASCADE], many: [CASCADE, PINE, ALDER, JUNIPER] };
-const DIRECT = {
-  none: [['Warehouse dashboard', null], ['Rush: peak season fixes', 195]],
-  one: [['Rush: peak season fixes', 195]],
-  many: [['Account planning', null]],
-};
-
-const STATES = [['none', 'No sub-clients'], ['one', 'One'], ['many', 'Many']];
-const CLIENT = [['none', 'Client: no color'], ['blue', 'Client: blue']];
-const CAPTIONS = {
-  home: 'The pip and the name beside a project are its sub-client\'s. A project directly under the client keeps the client\'s.',
-};
-const cur = { screen: 'home', state: 'many', client: 'none', size: 'desktop', theme: 'dark' };
-const PEN = '<svg class="pen" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-
+/* The seeded account (apps/web/src/mocks/fixtures.ts): Sam Rivera bills
+   Northwind Trading at $150, Meridian Labs on the $125 default, and Byrne
+   Studio at $110 with no color. The seed has no sub-clients, so the four
+   under Northwind are new to it. */
 const $ = (id) => document.getElementById(id);
 const money = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const pip = (c) => c ? `<span class="pip" style="--c:${c}"></span>` : '<span class="pip none"></span>';
-const plus = (label) => `<span class="btn ghost type-control">+ ${label}</span>`;
+const NW = { name: 'Northwind Trading', rate: 150, get c() { return cur.client === 'blue' ? 'var(--proj-6)' : null; } };
+const MERIDIAN = { name: 'Meridian Labs', c: 'var(--proj-7)' };
+const BYRNE = { name: 'Byrne Studio', c: null };
+const CASCADE = { name: 'Cascade Outfitters', c: 'var(--proj-4)', rate: null, projects: [['Returns portal', null], ['Warehouse dashboard', null]] };
+const PINE = { name: 'Pinecrest Foods', c: 'var(--proj-2)', rate: 165, projects: [['Order tracking', null], ['Rush: peak season fixes', 195]] };
+const ALDER = { name: 'Alder Supply', c: 'var(--proj-4)', rate: null, projects: [['Label printing', null]] };
+const JUNIPER = { name: 'Juniper Home', c: 'var(--proj-8)', rate: null, archived: true, projects: [] };
+const SUBS = { none: [], one: [CASCADE], many: [ALDER, CASCADE, PINE, JUNIPER] };
+const STATES = [['none', 'No sub-clients'], ['one', 'One'], ['many', 'Many']];
+const CLIENT = [['none', 'Client: no color'], ['blue', 'Client: blue']];
+
+const svg = (d, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const PEN = svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 'ico pen');
+const PLUS = svg('<path d="M12 5v14M5 12h14"/>');
+const DOWN = svg('<path d="m6 9 6 6 6-6"/>');
+const CHECK = svg('<path d="m5 12 5 5 9-10"/>', 'ico tick');
+const CLOSE = svg('<path d="M6 6l12 12M18 6 6 18"/>');
+const NAV = {
+  Home: '<circle cx="12" cy="14" r="8"/><path d="M12 14V10M10 2h4"/>',
+  Calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  Clients: '<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M22 21v-2a4 4 0 0 0-3-3.9"/>',
+  Invoices: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/>',
+  Settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+};
+const pip = (c, sq) => `<span class="pip${sq ? ' sq' : ''}${c ? '' : ' none'}"${c ? ` style="--c:${c}"` : ''}></span>`;
 
 function seg(id, items, key) {
   $(id).innerHTML = items.map(([v, l]) => `<button data-v="${v}" aria-pressed="${cur[key] === v}">${l}</button>`).join('');
   $(id).onclick = (e) => { const b = e.target.closest('button'); if (b) { cur[key] = b.dataset.v; draw(); } };
 }
-
-/* A project's rate: its own, else the nearest one above it, named. */
-function rate(own, sub) {
-  if (own != null) return `<span class="rate own type-duration">${money(own)}/hr</span>`;
-  const r = sub && sub.rate != null ? sub.rate : NW.rate;
-  return `<span class="rate type-duration">${money(r)}/hr</span>`;
-}
-const prow = ([name, own], sub) => `<div class="prow">
-  <span class="name type-control">${name}</span>${rate(own, sub)}${PEN}</div>`;
-const subRate = (s) => s.archived ? '' : s.rate != null ? `${money(s.rate)}/hr` : `${money(NW.rate)}/hr · Northwind Trading's rate`;
-
-function home() {
-  const s = cur.state, sub = SUBS[s][0], second = SUBS[s][1];
-  const who = (x) => x ? x : NW;
-  const running = who(sub);
-  const entries = {
-    none: [[NW, 'Inventory sync edge cases', 'Warehouse dashboard', '2h 10m'], [NW, 'Checkout timeout fix', 'Rush: peak season fixes', '1h 25m'], [null, 'Invoicing and bookkeeping', 'Admin and invoicing', '40m']],
-    one: [[CASCADE, 'Inventory sync edge cases', 'Warehouse dashboard', '2h 10m'], [NW, 'Checkout timeout fix', 'Rush: peak season fixes', '1h 25m'], [null, 'Invoicing and bookkeeping', 'Admin and invoicing', '40m']],
-    many: [[CASCADE, 'Inventory sync edge cases', 'Warehouse dashboard', '2h 10m'], [PINE, 'Checkout timeout fix', 'Rush: peak season fixes', '1h 25m'], [ALDER, 'Printer driver retries', 'Label printing', '55m'], [NW, 'Quarterly plan', 'Account planning', '30m']],
-  }[s];
-  const menu = {
-    none: [[NW, 'Warehouse dashboard', 1], [NW, 'Rush: peak season fixes'], [{ name: 'Meridian Labs', c: 'var(--proj-7)' }, 'Data pipeline audit'], [{ name: 'Byrne Studio' }, 'Brand site rebuild']],
-    one: [[CASCADE, 'Warehouse dashboard', 1], [CASCADE, 'Returns portal'], [NW, 'Rush: peak season fixes'], [{ name: 'Meridian Labs', c: 'var(--proj-7)' }, 'Data pipeline audit']],
-    many: [[CASCADE, 'Warehouse dashboard', 1], [CASCADE, 'Returns portal'], [PINE, 'Rush: peak season fixes'], [PINE, 'Order tracking'], [ALDER, 'Label printing'], [NW, 'Account planning']],
-  }[s];
-  const mix = {
-    none: [[NW, 62, '$9,300'], [{ name: 'Meridian Labs', c: 'var(--proj-7)' }, 26, '$3,250'], [{ name: 'Byrne Studio' }, 12, '$1,320']],
-    one: [[CASCADE, 44, '$6,600'], [NW, 18, '$2,700'], [{ name: 'Meridian Labs', c: 'var(--proj-7)' }, 26, '$3,250'], [{ name: 'Byrne Studio' }, 12, '$1,320']],
-    many: [[CASCADE, 30, '$4,500'], [PINE, 20, '$3,465'], [ALDER, 8, '$1,200'], [NW, 4, '$600'], [{ name: 'Meridian Labs', c: 'var(--proj-7)' }, 26, '$3,250'], [{ name: 'Byrne Studio' }, 12, '$1,320']],
-  }[s];
-  return `<div class="head"><h1 class="type-title">Home</h1></div>
-    <div class="timer"><span class="task type-body">Filter panel and saved views</span>
-      <span class="pill type-support">${pip(running.c)}<span>Warehouse dashboard</span></span>
-      <span class="clock type-timer">1:42:07</span><span class="btn type-control">Stop</span></div>
-    <div class="cols"><div>
-      <p class="lab type-label">Today</p>
-      ${entries.map(([w, task, project, d]) => `<div class="erow">${w ? pip(w.c) : pip(null)}<div class="t"><div class="type-control">${task}</div>
-        <small class="type-support">${project}${w ? ' · ' + w.name : ''}</small></div><span class="d type-duration">${d}</span></div>`).join('')}
-      <p class="lab type-label" style="margin-top:22px">This month</p>
-      <div class="strip">${mix.map(([w, pct]) => `<i class="${w.c ? '' : 'none'}" style="width:${pct}%;--c:${w.c || ''}"></i>`).join('')}</div>
-      <div class="legend type-support">${mix.map(([w, , amt]) => `<span>${pip(w.c)}<b>${w.name}</b> ${amt}</span>`).join('')}</div>
-    </div><div>
-      <p class="lab type-label">Project</p>
-      <div class="menu type-control"><div class="mrow quiet"><span class="pip none"></span><span class="n">No project</span></div>
-        ${menu.map(([w, n, on]) => `<div class="mrow${on ? ' on' : ''}">${pip(w.c)}<span class="n">${n}</span><span class="w type-support">${w.name}</span></div>`).join('')}
-        <div class="mrow quiet"><span class="n">+ New project</span></div></div>
-    </div></div>`;
-}
-
-function draw() {
-  seg('state', STATES, 'state'); seg('client', CLIENT, 'client');
-  for (const k of ['size', 'theme']) for (const b of $(k).children) b.setAttribute('aria-pressed', b.dataset.v === cur[k]);
+function frame(at) {
+  for (const k of ['size', 'theme']) {
+    for (const b of $(k).children) b.setAttribute('aria-pressed', b.dataset.v === cur[k]);
+    $(k).onclick = (e) => { const b = e.target.closest('button'); if (b) { cur[k] = b.dataset.v; draw(); } };
+  }
   document.documentElement.dataset.theme = cur.theme;
   document.body.classList.toggle('phone', cur.size === 'phone');
-  $('caption').innerHTML = CAPTIONS[cur.screen];
-  const at = { clients: 'Clients', add: 'Clients', home: 'Home', invoice: 'Invoices' }[cur.screen];
-  $('rail').innerHTML = ['Home', 'Calendar', 'Clients', 'Invoices', 'Settings'].map((l) => `<span class="${l === at ? 'on' : ''}">${l}</span>`).join('');
-  $('panel').innerHTML = { home }[cur.screen]();
+  $('rail').innerHTML = '<span class="mark">Stint<span class="mark-tm">™</span></span>' + Object.keys(NAV).map((l) =>
+    `<a class="${l === at ? 'on' : ''}">${svg(NAV[l])}${l}</a>`).join('');
 }
-for (const k of ['size', 'theme']) $(k).onclick = (e) => { const b = e.target.closest('button'); if (b) { cur[k] = b.dataset.v; draw(); } };
+
+/* Today's entries, by state: [whose, task, project, duration]. */
+const TODAY = {
+  none: [[NW, 'Filter panel and saved views', 'Warehouse dashboard', '2:15'], [MERIDIAN, 'Pairing on the ingest job', 'Data pipeline audit', '1:15'], [NW, 'Checkout timeout fix', 'Rush: peak season fixes', '1:45']],
+  one: [[CASCADE, 'Filter panel and saved views', 'Warehouse dashboard', '2:15'], [MERIDIAN, 'Pairing on the ingest job', 'Data pipeline audit', '1:15'], [NW, 'Checkout timeout fix', 'Rush: peak season fixes', '1:45']],
+  many: [[CASCADE, 'Filter panel and saved views', 'Warehouse dashboard', '2:15'], [ALDER, 'Printer driver retries', 'Label printing', '1:15'], [PINE, 'Checkout timeout fix', 'Rush: peak season fixes', '1:45']],
+};
+function side() {
+  return `<h3 class="type-label"><span>Inbox</span><span>2</span></h3>
+    <div class="card"><b class="type-control">Northwind Trading</b><span class="type-support">$3,887.00 · 19 days late</span></div>
+    <div class="card"><b class="type-control">Byrne Studio</b><span class="type-support">$2,787.60 · Draft, 17d old</span></div>
+    <h3 class="type-label" style="margin-top:8px"><span>Today</span><span>$835.00</span></h3>
+    <div class="day">${TODAY[cur.state].map(([w, task, , d]) =>
+      `<div class="blk${w.c ? '' : ' none'}"${w.c ? ` style="--c:${w.c}"` : ''}><div class="type-support">${task}</div><small class="type-meta">${d}</small></div>`).join('')}</div>`;
+}
+
+const PICKER = [['closed', 'Picker closed'], ['open', 'Picker open']];
+const cur = { state: 'many', picker: 'closed', client: 'none', size: 'desktop', theme: 'dark' };
+const INTERNAL = { name: 'Internal', c: null };
+
+/* The week's bars: per day, [whose, share of the bar's height]. */
+const WEEK = {
+  none: [['$761', [[BYRNE, 20], [NW, 42]]], ['$1,089', [[BYRNE, 30], [NW, 44]]], ['$1,049', [[MERIDIAN, 28], [NW, 42]]], ['$835', [[MERIDIAN, 14], [NW, 44]]]],
+  one: [['$761', [[BYRNE, 20], [CASCADE, 42]]], ['$1,089', [[BYRNE, 30], [NW, 14], [CASCADE, 30]]], ['$1,049', [[MERIDIAN, 28], [CASCADE, 42]]], ['$835', [[MERIDIAN, 14], [NW, 18], [CASCADE, 26]]]],
+  many: [['$761', [[BYRNE, 20], [PINE, 18], [CASCADE, 24]]], ['$1,089', [[BYRNE, 30], [ALDER, 14], [CASCADE, 30]]], ['$1,049', [[MERIDIAN, 28], [NW, 8], [PINE, 34]]], ['$835', [[ALDER, 14], [PINE, 20], [CASCADE, 26]]]],
+};
+const MONTH = {
+  none: [[NW, 64], [BYRNE, 14], [MERIDIAN, 18], [INTERNAL, 4]],
+  one: [[CASCADE, 44], [NW, 20], [BYRNE, 14], [MERIDIAN, 18], [INTERNAL, 4]],
+  many: [[CASCADE, 28], [PINE, 22], [ALDER, 9], [NW, 5], [BYRNE, 14], [MERIDIAN, 18], [INTERNAL, 4]],
+};
+const MENU = {
+  none: [[NW, 'Rush: peak season fixes', 1], [NW, 'Warehouse dashboard'], [MERIDIAN, 'Data pipeline audit'], [BYRNE, 'Brand site rebuild']],
+  one: [[NW, 'Rush: peak season fixes', 1], [CASCADE, 'Returns portal'], [CASCADE, 'Warehouse dashboard'], [MERIDIAN, 'Data pipeline audit'], [BYRNE, 'Brand site rebuild']],
+  many: [[PINE, 'Rush: peak season fixes', 1], [PINE, 'Order tracking'], [CASCADE, 'Returns portal'], [CASCADE, 'Warehouse dashboard'], [ALDER, 'Label printing'], [NW, 'Account planning'], [MERIDIAN, 'Data pipeline audit'], [BYRNE, 'Brand site rebuild']],
+};
+
+function draw() {
+  seg('state', STATES, 'state'); seg('picker', PICKER, 'picker'); seg('client', CLIENT, 'client');
+  frame('Home');
+  const s = cur.state;
+  $('page').innerHTML = `<div class="grid">
+      <div class="cell"><span class="rh type-region-head">Today · Thursday, Dec 10</span><span class="lab type-label">Earned</span>
+        <div class="fig"><span class="type-figure">$835.00</span><small class="type-support">5h 15m</small></div>
+        ${TODAY[s].slice().reverse().map(([w, task, , d]) => `<div class="erow">${pip(w.c)}<span class="t type-control">${task}</span><span class="d type-duration">${d}</span></div>`).join('')}</div>
+      <div class="cell"><span class="rh type-region-head">This week · Dec 6–12</span><span class="lab type-label">Earned</span>
+        <div class="fig"><span class="type-figure">$3,733.65</span><small class="type-support">24h 45m</small></div>
+        <div class="bars">${WEEK[s].map(([amt, parts]) => `<div class="col"><b class="type-meta">${amt}</b>${parts.map(([w, h]) =>
+          `<i class="${w.c ? '' : 'none'}" style="height:${h}%;${w.c ? `--c:${w.c}` : ''}"></i>`).join('')}</div>`).join('')}<div class="col"></div><div class="col"></div><div class="col"></div></div>
+        <div class="days type-meta"><span>Mon</span><span>Tue</span><span>Wed</span><span class="on">Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div></div>
+    </div>
+    <div class="month">
+      <div><span class="rh type-region-head">This month · December</span><span class="lab type-label">Earned</span>
+        <div class="fig"><span class="type-figure-hero">$12,835.95</span></div></div>
+      <div><span class="lab type-label">Unbilled</span><div class="fig"><span class="type-figure">$20,826.75</span></div>
+        <span class="lab type-support">$6,313.25 awaiting · 2 open invoices</span></div>
+    </div>
+    <div class="strip">${MONTH[s].map(([w, pct]) => `<i class="${w.c ? '' : 'none'}" style="width:${pct}%;${w.c ? `--c:${w.c}` : ''}"></i>`).join('')}</div>
+    <div class="legend type-support">${MONTH[s].map(([w]) => `<span>${pip(w.c)}${w.name}</span>`).join('')}</div>`;
+
+  const run = MENU[s][0];
+  $('dock').innerHTML = `<span class="live"></span><span class="task type-body">Checkout timeout fix</span>
+    <span class="tag type-meta">${pip(run[0].c, true)}<span>${run[1]}</span>${DOWN}</span>
+    <span class="clock run type-timer">1:45:00</span><span class="go stop"></span>
+    ${cur.picker === 'open' ? `<div class="menu type-control"><div class="mrow quiet"><span class="n">No project</span></div>
+      ${MENU[s].map(([w, n, on]) => `<div class="mrow">${pip(w.c, true)}<span class="n">${n}</span><span class="w type-support">${w.name}</span>${on ? CHECK : ''}</div>`).join('')}
+      <div class="mrow"><span class="pip sq none"></span><span class="n">Admin and invoicing</span></div>
+      <div class="mrow rule quiet">${PLUS}<span class="n">New project</span></div></div>` : ''}`;
+  $('side').innerHTML = side();
+}
 draw();
 </script>
 </body>
