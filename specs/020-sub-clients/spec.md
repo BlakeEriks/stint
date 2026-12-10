@@ -85,12 +85,16 @@ invoice to the client covers every sub-client's time. Assessment:
 
 **New invoice**
 
-- **Client** lists clients only.
-- **Lines** gains "By sub-client" with the hint "One line per sub-client.",
-  between "By project" and "By day". A client with no sub-clients isn't
-  offered it.
-- **The lines** name each sub-client once per rate, and the client's direct
-  time under the client's name.
+- **Client** lists clients only, each with its own pip.
+- **Show time as** gains "By sub-client" with the hint "One line per
+  sub-client and rate.", between "By project" and "By day". A client with
+  no sub-clients isn't offered it.
+- **The preview's table** has one row per sub-client and rate, so a
+  sub-client billed at two rates has two rows, and one row for the client's
+  direct time under the client's name. Its columns, totals and the rest of
+  the invoice are as today.
+- **Page 2's supporting detail** offers the tables it offers today, Hours
+  by project among them.
 
 The menu bar and the phone app change only the pip's color and the name
 beside it. The project dialog's client field, which is how a project moves
