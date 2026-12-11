@@ -391,8 +391,8 @@ take a raise back (`PATCH /settings`).
 - Ranges: `week_starts_on` 0–6, `tax_rate` 0–100,
   `min_entry_seconds > 0`, `max_entry_hours > 0`,
   `next_invoice_number > 0`, `monthly_target > 0`,
-  `quantity_seconds >= 0`; client, project and payment-profile names must be
-  non-blank, and an invoice's period must be ordered.
+  `quantity_seconds >= 0`; client, sub-client, project and payment-profile
+  names must be non-blank, and an invoice's period must be ordered.
 - `payment_profiles_routing_number_digits`: `routing_number ~ '^[0-9]{9}$'`.
 - **Paired nullability is a constraint too**: `monthly_target_needs_unit`
   asserts `(monthly_target is null) = (monthly_target_unit is null)`, so a
@@ -502,7 +502,7 @@ alone must still contain the query.
 | Check | Result |
 |---|---|
 | An unfiltered `select` returns only the caller's rows | isolated |
-| All ten user-scoped tables isolate | isolated |
+| All eleven user-scoped tables isolate | isolated |
 | A known-good id belonging to another user returns nothing | no leak |
 | Line items inherit isolation through their invoice | isolated |
 | Insert with a forged `user_id` | rejected by `WITH CHECK` |
@@ -516,6 +516,9 @@ alone must still contain the query.
 | An expense filed under another user's client | rejected by `expense_client_same_owner` |
 | An invoice billed to another user's client | rejected by `invoice_client_same_owner` |
 | A project under another user's client | rejected by `project_client_same_owner` |
+| A sub-client under another user's client | rejected by `sub_client_client_same_owner` |
+| A project under another client's sub-client | rejected by `project_sub_client_same_client` |
+| A project with a sub-client and no client | rejected by `project_sub_client_needs_client` |
 | An unqualified `delete from time_entries` | removes only the caller's |
 | Two users may each run a timer; neither may run two | per-user, as designed |
 | No JWT claim, or a malformed one | fails closed |
