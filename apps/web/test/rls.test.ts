@@ -504,12 +504,12 @@ test('a row cannot point at another user’s row', async () => {
       constraint: 'project_sub_client_same_client',
     },
     {
-      // No client, so the first key isn't checked; the second is.
+      // No client, so the key isn't checked; the check is.
       name: 'a clientless project under their sub-client',
       as: ALICE,
       sql: `insert into projects (user_id,sub_client_id,name)
             values ('${ALICE}','${BOB_SUB}','Borrowed')`,
-      constraint: 'project_sub_client_same_owner',
+      constraint: 'project_sub_client_needs_client',
     },
     {
       name: 'their draft holding my entry',
@@ -715,6 +715,12 @@ test('an issued invoice and its lines cannot be rewritten in the database', asyn
 
 test('deleting the account takes a sent invoice with it', async () => {
   await issueAliceInvoice('sent');
+  // A project under a sub-client goes too: its keys don't hold the delete.
+  await seedSubClients();
+  await admin.query(
+    'update projects set sub_client_id = $1 where user_id = $2',
+    [ALICE_SUB, ALICE],
+  );
 
   // `delete_account()` runs as its definer, which the delete guard lets by.
   await asUser(ALICE, 'select delete_account()');

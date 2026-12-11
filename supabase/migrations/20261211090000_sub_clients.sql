@@ -24,9 +24,8 @@ create table sub_clients (
   constraint sub_client_client_same_owner
     foreign key (client_id, user_id) references clients (id, user_id)
     on update restrict,
-  -- The keys a project's two references point at.
-  constraint sub_clients_id_client_key unique (id, client_id),
-  constraint sub_clients_id_user_key unique (id, user_id)
+  -- The key a project's reference points at.
+  constraint sub_clients_id_client_key unique (id, client_id)
 );
 
 create index sub_clients_client_idx on sub_clients (client_id);
@@ -47,15 +46,15 @@ revoke all on sub_clients from anon;
 -- Null for a project directly under its client, or under none.
 alter table projects add column sub_client_id uuid;
 
--- A project's sub-client is one of its own client's. A composite key skips
--- the check while `client_id` is null, so the second key holds the owner.
+-- A project's sub-client is one of its own client's, so of its own owner.
+-- A composite key skips a null `client_id`, which the check refuses.
 alter table projects
   add constraint project_sub_client_same_client
   foreign key (sub_client_id, client_id) references sub_clients (id, client_id)
   on update restrict;
+
 alter table projects
-  add constraint project_sub_client_same_owner
-  foreign key (sub_client_id, user_id) references sub_clients (id, user_id)
-  on update restrict;
+  add constraint project_sub_client_needs_client
+  check (sub_client_id is null or client_id is not null);
 
 create index projects_sub_client_idx on projects (sub_client_id);

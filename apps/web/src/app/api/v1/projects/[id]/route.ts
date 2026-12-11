@@ -33,20 +33,6 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const patch = await parseBody(req, UpdateProject);
 
-  // The same-client key can't refuse this: a null client skips it.
-  if (patch.subClientId && patch.clientId === undefined) {
-    const current = await db
-      .from('projects')
-      .select('client_id')
-      .eq('id', id)
-      .maybeSingle();
-    if (current.error) throw current.error;
-    if (current.data && !current.data.client_id)
-      throw new ApiError('VALIDATION_FAILED', 'A sub-client needs its client');
-  } else if (patch.subClientId && patch.clientId === null) {
-    throw new ApiError('VALIDATION_FAILED', 'A sub-client needs its client');
-  }
-
   const update = toColumns(patch, PROJECT_FIELDS);
   /* A project can't stay under a sub-client of a client it left, and a
      caller that doesn't know sub-clients sends only the client. */

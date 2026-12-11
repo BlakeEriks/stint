@@ -129,7 +129,6 @@ const CONSTRAINT_CODES: Record<string, Code> = {
   invoice_client_same_owner: 'VALIDATION_FAILED',
   project_client_same_owner: 'VALIDATION_FAILED',
   project_sub_client_same_client: 'VALIDATION_FAILED',
-  project_sub_client_same_owner: 'VALIDATION_FAILED',
   sub_client_client_same_owner: 'ENTRY_NOT_FOUND',
   time_entries_draft_same_owner: 'VALIDATION_FAILED',
   expenses_draft_same_owner: 'VALIDATION_FAILED',
