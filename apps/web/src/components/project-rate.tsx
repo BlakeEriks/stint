@@ -6,6 +6,7 @@ import type { Client, Project } from '@/lib/client/api';
 const SOURCE = {
   entry: 'own rate',
   project: 'own rate',
+  sub_client: 'from sub-client',
   client: 'from client',
   default: 'from default',
   none: '',
