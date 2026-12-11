@@ -34,6 +34,7 @@ const CLIENTS = [
     paymentProfileId: null,
     paymentTermsDays: null as number | null,
     archivedAt: null,
+    subClients: [],
   },
 ];
 

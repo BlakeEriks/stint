@@ -358,18 +358,20 @@ select
   -- which no seed can invent on their behalf.
   'hour',
   round(sum(e.duration_seconds) / 3600.0, 2),
-  resolve_rate(e.rate_override, p.hourly_rate, c.hourly_rate, s.default_hourly_rate),
+  resolve_rate(e.rate_override, p.hourly_rate, sc.hourly_rate, c.hourly_rate, s.default_hourly_rate),
   round(sum(e.duration_seconds) / 3600.0
-        * resolve_rate(e.rate_override, p.hourly_rate, c.hourly_rate, s.default_hourly_rate), 2),
+        * resolve_rate(e.rate_override, p.hourly_rate, sc.hourly_rate, c.hourly_rate, s.default_hourly_rate), 2),
   row_number() over (partition by e.invoice_id order by coalesce(nullif(e.task_name, ''), 'Untitled'))
 from time_entries e
 left join projects      p on p.id = e.project_id
+left join sub_clients   sc on sc.id = p.sub_client_id
 left join clients       c on c.id = p.client_id
 left join user_settings s on s.user_id = e.user_id
 join invoices i on i.id = e.invoice_id
 where i.sequence_no >= 101
 group by e.invoice_id, coalesce(nullif(e.task_name, ''), 'Untitled'),
-         e.rate_override, p.hourly_rate, c.hourly_rate, s.default_hourly_rate;
+         e.rate_override, p.hourly_rate, sc.hourly_rate, c.hourly_rate,
+         s.default_hourly_rate;
 
 -- Scoped to this user on BOTH sides. The subquery summed every account's
 -- line items, and `sequence_no >= 101` is a per-user sequence — so on a

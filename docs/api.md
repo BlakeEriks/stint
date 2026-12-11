@@ -149,7 +149,8 @@ invoice's `issue_date`; voiding an invoice releases its entries.
 
 **`month.byClient` is the month's money per client** — the strip beneath the
 climb, `{ clientId, clientName, amount }` ordered by amount descending, with
-`clientId` null for internal work. It is **money, where the week's bars are
+`clientId` null for internal work. A project under a sub-client counts
+under the sub-client: `clientId` and `clientName` are its own. It is **money, where the week's bars are
 seconds**: the month's subject is Earned, so its split divides what was
 earned. `amount` sums invoiced and unbilled, because the split is by client
 and not by billing state — a client's band must not shrink the day its
@@ -160,7 +161,8 @@ month, never `resolve_entry_rate` per client.
 **`week` is seven days, oldest first, from the user's own `weekStartsOn`** —
 always seven, so a day with no work is a zero column rather than an absent
 one. Each carries `seconds`, `amount` and `byClient`. `byClient` splits the
-day's billable seconds by client id, with `''` for work with no client; each
+day's billable seconds by client id, or the sub-client's for a project
+under one, with `''` for work with no client; each
 session counts whole on the day it started, and a running one to `now`, so
 the parts add up to `seconds` (within a second while a timer runs). `seconds`
 and `amount` **do not share a filter**: `seconds` counts all billable worked time including work whose rate
@@ -223,6 +225,15 @@ the one shape a caller is most likely to send.
 
 Deletion is **archival** (`archivedAt`), never destructive — historical
 invoices reference these rows. `DELETE` returns `204`.
+
+**A client carries its `subClients`**, archived ones included, in name order.
+`POST /clients/:id/sub-clients` adds one (`name`, and optional `hourlyRate`
+and `color`); `PATCH /sub-clients/:id` edits it or sets `archived`, and
+`DELETE /sub-clients/:id` archives it. A sub-client never moves to another
+client. A project's `subClientId` places it under one of its `clientId`'s
+sub-clients, and any other is refused with `422`; a `PATCH` that changes
+`clientId` and sends no `subClientId` clears it. `GET /projects` leaves out
+the projects of an archived sub-client, as it does an archived client's.
 
 **Filters, all optional:**
 
@@ -337,8 +348,9 @@ allocates a gapless number — it must never be a surprise.
 their own address; `PATCH /status` records that it went out.
 `docs/positioning.md` says why.
 
-`grouping_mode` (`summary | entry | task | project | day`) controls whether the
-invoice lists every entry or sums them. `summary` is one line per rate
+`grouping_mode` (`summary | entry | task | project | sub_client | day`)
+controls whether the invoice lists every entry or sums them. `sub_client` is
+one line per sub-client and rate, the client's own time last under its name. `summary` is one line per rate
 carrying `summaryText`, or its own text from `summaryTexts` (`[{ rate, text
 }]`), which the invoice keeps as `summaryText` and `summaryTexts`. All are
 frozen onto the invoice.
@@ -359,7 +371,7 @@ by every one when `recurring`. The amount is in the client's currency.
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/exports/entries` | `?tz`. Every finished entry as a `text/csv` attachment, `stint-entries-<today in tz>.csv`, oldest first: local date and times, billed hours, client, project, task, billable, the rate `resolveRate()` gives it now and its source, the amount an invoice would bill (empty for non-billable or unrated work), currency, and the billing invoice's number or `Invoiced elsewhere`. |
+| `GET` | `/exports/entries` | `?tz`. Every finished entry as a `text/csv` attachment, `stint-entries-<today in tz>.csv`, oldest first: local date and times, billed hours, client, sub-client, project, task, billable, the rate `resolveRate()` gives it now and its source, the amount an invoice would bill (empty for non-billable or unrated work), currency, and the billing invoice's number or `Invoiced elsewhere`. |
 | `GET` | `/exports/invoices` | `?tz`. Every invoice, any status, as a `text/csv` attachment, newest issue date first, with its dates, totals, and client name (`billTo.name`). An issued invoice's are frozen, so renaming a client doesn't change its row; a draft's row has the work it holds as it stands now. Both files are UTF-8 with a BOM, CRLF, US dates (`MM/DD/YYYY`), and money as plain two-place decimals; a text cell a spreadsheet would run as a formula gets a leading `'`. |
 
 ## Feedback
@@ -461,7 +473,7 @@ same address as a custom connector in claude.ai.
 | `list_clients` | `GET /clients` |
 | `create_client` | `POST /clients` |
 | `update_client` | `PATCH /clients/:id`, without `archived` |
-| `create_project` | `POST /projects` |
+| `create_project` | `POST /projects`, without `subClientId` |
 
 **The token fence.** `requireSession` refuses a token carrying `client_id`
 unless `toolCall()` marked the `Request`, which only `/api/mcp` does. The

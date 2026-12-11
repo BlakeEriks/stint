@@ -18,7 +18,12 @@ const project = {
   name: 'Warehouse dashboard',
   archivedAt: null,
 };
-const client = { id: 'c1', name: 'Northwind Trading', color: '#5B8DEF' };
+const client = {
+  id: 'c1',
+  name: 'Northwind Trading',
+  color: '#5B8DEF',
+  subClients: [],
+};
 
 const entry = (over: Partial<TimeEntry> = {}): TimeEntry => ({
   id: 'e1',

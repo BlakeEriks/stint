@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import { handle } from '@/lib/errors';
 import { requireSession } from '@/lib/auth';
 import { parseBody, parseQuery } from '@/lib/validate';
-import { billingScheduleColumns, CLIENT_COLUMNS, toClient } from '@/lib/rows';
+import {
+  billingScheduleColumns,
+  CLIENT_COLUMNS,
+  SUB_CLIENT_COLUMNS,
+  toClient,
+  withSubClients,
+} from '@/lib/rows';
 import { uuidv7 } from '@stint/core';
 import { CreateClient, ListClientsQuery } from '@stint/schema';
 
@@ -13,9 +19,14 @@ export const GET = handle(async (req: Request) => {
   let query = db.from('clients').select(CLIENT_COLUMNS).order('name');
   if (!q.includeArchived) query = query.is('archived_at', null);
 
-  const { data, error } = await query;
+  // A second flat read: the route tests' database has no embedded joins.
+  const [{ data, error }, subs] = await Promise.all([
+    query,
+    db.from('sub_clients').select(SUB_CLIENT_COLUMNS).order('name'),
+  ]);
   if (error) throw error;
-  const clients = (data ?? []).map(toClient);
+  if (subs.error) throw subs.error;
+  const clients = withSubClients((data ?? []).map(toClient), subs.data ?? []);
 
   if (!q.withScale) return NextResponse.json({ clients });
 
@@ -88,10 +99,14 @@ export const POST = handle(async (req: Request) => {
         .select(CLIENT_COLUMNS)
         .eq('id', body.id)
         .maybeSingle();
-      if (existing) return NextResponse.json(toClient(existing));
+      if (existing)
+        return NextResponse.json({ ...toClient(existing), subClients: [] });
     }
     throw error;
   }
 
-  return NextResponse.json(toClient(data), { status: 201 });
+  return NextResponse.json(
+    { ...toClient(data), subClients: [] },
+    { status: 201 },
+  );
 });

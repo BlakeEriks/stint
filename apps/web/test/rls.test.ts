@@ -77,6 +77,7 @@ beforeEach(async () => {
   await admin.query('delete from time_entries');
   await admin.query('delete from invoices');
   await admin.query('delete from projects');
+  await admin.query('delete from sub_clients');
   await admin.query('update clients set payment_profile_id = null');
   await admin.query('delete from payment_profiles');
   await admin.query('delete from clients');
@@ -147,6 +148,18 @@ async function seedExpenses() {
   );
 }
 
+/** One sub-client each, under each user's client. Call after `seedBoth`. */
+const ALICE_SUB = '5c000000-0000-4000-8000-00000000000a';
+const BOB_SUB = '5c000000-0000-4000-8000-00000000000b';
+async function seedSubClients() {
+  await admin.query(
+    `insert into sub_clients (id,user_id,client_id,name) values
+       ($1,$3,'cc000000-0000-4000-8000-00000000000a','Alice Sub'),
+       ($2,$4,'cc000000-0000-4000-8000-00000000000b','Bob Sub')`,
+    [ALICE_SUB, BOB_SUB, ALICE, BOB],
+  );
+}
+
 /** One feedback message each. */
 const ALICE_FEEDBACK = '018f0000-0000-7000-a000-00000000000a';
 const BOB_FEEDBACK = '018f0000-0000-7000-a000-00000000000b';
@@ -199,6 +212,7 @@ test('every user-scoped table shows the caller only their own rows', async () =>
        ('ff000000-0000-4000-8000-00000000000b','Bob line','hour',1,200,200)`,
   );
   await seedExpenses();
+  await seedSubClients();
   await seedFeedback();
   await seedSubscriptions();
   await seedPushDevices();
@@ -207,6 +221,7 @@ test('every user-scoped table shows the caller only their own rows', async () =>
      issue if its scoping were dropped. RLS alone must contain it. */
   for (const table of [
     'clients',
+    'sub_clients',
     'projects',
     'time_entries',
     'invoices',
@@ -430,6 +445,12 @@ test('an invoice carries the plan it was generated on, and no user can claim ano
 // the hole they close returned 201 before `entry_project_same_owner`.
 test('a row cannot point at another user’s row', async () => {
   await issueAliceInvoice('draft');
+  await seedSubClients();
+  await admin.query(
+    `insert into clients (id,user_id,name) values
+       ('cc000000-0000-4000-8000-0000000000a2',$1,'Alice Other')`,
+    [ALICE],
+  );
 
   for (const { name, as, sql, constraint } of [
     {
@@ -467,6 +488,28 @@ test('a row cannot point at another user’s row', async () => {
       sql: `insert into projects (user_id,client_id,name)
             values ('${ALICE}','cc000000-0000-4000-8000-00000000000b','Borrowed')`,
       constraint: 'project_client_same_owner',
+    },
+    {
+      name: 'a sub-client under their client',
+      as: ALICE,
+      sql: `insert into sub_clients (user_id,client_id,name)
+            values ('${ALICE}','cc000000-0000-4000-8000-00000000000b','Borrowed')`,
+      constraint: 'sub_client_client_same_owner',
+    },
+    {
+      name: 'a project under a sub-client of another of my clients',
+      as: ALICE,
+      sql: `insert into projects (user_id,client_id,sub_client_id,name)
+            values ('${ALICE}','cc000000-0000-4000-8000-0000000000a2','${ALICE_SUB}','Misplaced')`,
+      constraint: 'project_sub_client_same_client',
+    },
+    {
+      // No client, so the key isn't checked; the check is.
+      name: 'a clientless project under their sub-client',
+      as: ALICE,
+      sql: `insert into projects (user_id,sub_client_id,name)
+            values ('${ALICE}','${BOB_SUB}','Borrowed')`,
+      constraint: 'project_sub_client_needs_client',
     },
     {
       name: 'their draft holding my entry',
@@ -672,6 +715,12 @@ test('an issued invoice and its lines cannot be rewritten in the database', asyn
 
 test('deleting the account takes a sent invoice with it', async () => {
   await issueAliceInvoice('sent');
+  // A project under a sub-client goes too: its keys don't hold the delete.
+  await seedSubClients();
+  await admin.query(
+    'update projects set sub_client_id = $1 where user_id = $2',
+    [ALICE_SUB, ALICE],
+  );
 
   // `delete_account()` runs as its definer, which the delete guard lets by.
   await asUser(ALICE, 'select delete_account()');
@@ -793,6 +842,12 @@ test('a connected app writes only what its tools do', async () => {
   assert.equal((await asApp('select id from time_entries')).length, 2);
   assert.equal((await asApp('select id from clients')).length, 1);
   assert.equal((await asApp('select id from invoices')).length, 0);
+  await admin.query(
+    `insert into sub_clients (id,user_id,client_id,name)
+     values ($1,$2,'cc000000-0000-4000-8000-00000000000a','Alice Sub')`,
+    [ALICE_SUB, ALICE],
+  );
+  assert.equal((await asApp('select id from sub_clients')).length, 0);
   await seedPushDevices();
   assert.equal(
     (await asApp('select token from push_devices')).length,
@@ -835,6 +890,10 @@ test('a connected app writes only what its tools do', async () => {
     ],
     [
       `insert into time_entries (id,user_id,started_at) values ('018f0000-0000-7000-8000-0000000000ab','${ALICE}',now())`,
+      /row-level security/,
+    ],
+    [
+      `insert into sub_clients (user_id,client_id,name) values ('${ALICE}','cc000000-0000-4000-8000-00000000000a','Added')`,
       /row-level security/,
     ],
     [`select delete_account()`, /Not signed in/],

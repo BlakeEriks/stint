@@ -156,6 +156,8 @@ export interface ImportContext {
     name: string;
     clientId: string | null;
     hourlyRate: number | null;
+    /** Its sub-client's rate, when it sits under one. */
+    subClientRate?: number | null;
     isBillableDefault: boolean;
     archived: boolean;
   }[];
@@ -241,12 +243,18 @@ async function toRow(
     start,
     newClients,
   );
-  const { projectId, projectRate, billableDefault, willCreateProject } =
-    await resolveProject(p, ctx, start, clientId, newProjects);
+  const {
+    projectId,
+    projectRate,
+    subClientRate,
+    billableDefault,
+    willCreateProject,
+  } = await resolveProject(p, ctx, start, clientId, newProjects);
 
   const rateCtx = {
     entryRateOverride: null,
     projectRate,
+    subClientRate,
     clientRate,
     userDefaultRate: ctx.defaultRate,
   };
@@ -335,6 +343,7 @@ async function resolveProject(
     return {
       projectId: null,
       projectRate: null,
+      subClientRate: null,
       billableDefault: true,
       willCreateProject: false,
     };
@@ -350,6 +359,7 @@ async function resolveProject(
     return {
       projectId: found.id,
       projectRate: found.hourlyRate,
+      subClientRate: found.subClientRate ?? null,
       billableDefault: found.isBillableDefault,
       willCreateProject: false,
     };
@@ -369,6 +379,7 @@ async function resolveProject(
   return {
     projectId: created.id,
     projectRate: null,
+    subClientRate: null,
     billableDefault: true,
     willCreateProject: true,
   };

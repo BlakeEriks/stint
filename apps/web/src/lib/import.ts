@@ -117,26 +117,35 @@ export async function readImport(
     2,
   );
 
-  const [clients, projects, settings, existing] = await Promise.all([
-    db.from('clients').select('id,name,hourly_rate,color,archived_at'),
-    db
-      .from('projects')
-      .select('id,name,client_id,hourly_rate,is_billable_default,archived_at'),
-    db.from('user_settings').select('default_hourly_rate').maybeSingle(),
-    dates.length
-      ? selectAll(() =>
-          db
-            .from('time_entries')
-            .select('id,task_name,started_at,ended_at')
-            .not('ended_at', 'is', null)
-            .lt('started_at', `${to}T00:00:00Z`)
-            .gt('ended_at', `${from}T00:00:00Z`),
-        )
-      : Promise.resolve([]),
-  ]);
+  const [clients, projects, subClients, settings, existing] = await Promise.all(
+    [
+      db.from('clients').select('id,name,hourly_rate,color,archived_at'),
+      db
+        .from('projects')
+        .select(
+          'id,name,client_id,sub_client_id,hourly_rate,is_billable_default,archived_at',
+        ),
+      db.from('sub_clients').select('id,hourly_rate'),
+      db.from('user_settings').select('default_hourly_rate').maybeSingle(),
+      dates.length
+        ? selectAll(() =>
+            db
+              .from('time_entries')
+              .select('id,task_name,started_at,ended_at')
+              .not('ended_at', 'is', null)
+              .lt('started_at', `${to}T00:00:00Z`)
+              .gt('ended_at', `${from}T00:00:00Z`),
+          )
+        : Promise.resolve([]),
+    ],
+  );
   if (clients.error) throw clients.error;
   if (projects.error) throw projects.error;
+  if (subClients.error) throw subClients.error;
   if (settings.error) throw settings.error;
+  const subClientRate = new Map(
+    (subClients.data ?? []).map((s) => [s.id, rate(s.hourly_rate)]),
+  );
 
   return buildPreview(parsed.source, parsed.rows, {
     userId,
@@ -163,6 +172,7 @@ export async function readImport(
       name: p.name,
       clientId: p.client_id,
       hourlyRate: rate(p.hourly_rate),
+      subClientRate: subClientRate.get(p.sub_client_id ?? '') ?? null,
       isBillableDefault: p.is_billable_default,
       archived: p.archived_at != null,
     })),

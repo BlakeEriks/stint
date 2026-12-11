@@ -6,12 +6,26 @@ import {
   billingScheduleColumns,
   CLIENT_COLUMNS,
   CLIENT_FIELDS,
+  SUB_CLIENT_COLUMNS,
   toClient,
+  withSubClients,
   toColumns,
 } from '@/lib/rows';
 import { UpdateClient } from '@stint/schema';
 
 type Ctx = { params: Promise<{ id: string }> };
+type Db = Awaited<ReturnType<typeof requireSession>>['db'];
+
+/** One client as the list returns it, with its sub-clients. */
+async function withItsSubClients(db: Db, row: Parameters<typeof toClient>[0]) {
+  const { data, error } = await db
+    .from('sub_clients')
+    .select(SUB_CLIENT_COLUMNS)
+    .eq('client_id', row.id)
+    .order('name');
+  if (error) throw error;
+  return withSubClients([toClient(row)], data ?? [])[0];
+}
 
 export const GET = handle(async (req: Request, ctx: Ctx) => {
   const { db } = await requireSession(req);
@@ -26,7 +40,7 @@ export const GET = handle(async (req: Request, ctx: Ctx) => {
   if (error) throw error;
   if (!data) throw new ApiError('ENTRY_NOT_FOUND', 'Client not found');
 
-  return NextResponse.json(toClient(data));
+  return NextResponse.json(await withItsSubClients(db, data));
 });
 
 export const PATCH = handle(async (req: Request, ctx: Ctx) => {
@@ -54,7 +68,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   if (error) throw error;
   if (!data) throw new ApiError('ENTRY_NOT_FOUND', 'Client not found');
 
-  return NextResponse.json(toClient(data));
+  return NextResponse.json(await withItsSubClients(db, data));
 });
 
 /**

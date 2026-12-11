@@ -34,6 +34,10 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   const patch = await parseBody(req, UpdateProject);
 
   const update = toColumns(patch, PROJECT_FIELDS);
+  /* A project can't stay under a sub-client of a client it left, and a
+     caller that doesn't know sub-clients sends only the client. */
+  if (patch.clientId !== undefined && patch.subClientId === undefined)
+    update.sub_client_id = null;
   if (patch.archived !== undefined) {
     update.archived_at = patch.archived ? new Date().toISOString() : null;
   }

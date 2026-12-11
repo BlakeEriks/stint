@@ -107,15 +107,24 @@ final class TimerModel: Optimistic {
     }
 
     /// Project id → its client's color, the resolution `useProjectColors()`
-    /// does on the web. A project with no client has none.
+    /// does on the web: its sub-client's when it sits under one, which has
+    /// the client's when it has none. A project with no client has none.
     var projectColors: [String: String] {
         let byClient = Dictionary(
             clients.compactMap { c in c.color.map { (c.id, $0) } },
             uniquingKeysWith: { a, _ in a }
         )
+        let bySubClient = Dictionary(
+            clients.flatMap { c in
+                c.subClients.compactMap { s in (s.color ?? c.color).map { (s.id, $0) } }
+            },
+            uniquingKeysWith: { a, _ in a }
+        )
         return Dictionary(
             projects.compactMap { p in
-                guard let clientID = p.clientId, let hex = byClient[clientID] else { return nil }
+                guard let hex = p.subClientId.flatMap({ bySubClient[$0] })
+                    ?? p.clientId.flatMap({ byClient[$0] })
+                else { return nil }
                 return (p.id, hex)
             },
             uniquingKeysWith: { a, _ in a }

@@ -35,9 +35,14 @@ function serve(initial: { id: string; name: string }[]) {
       if (method !== 'GET') {
         const body = init?.body ? JSON.parse(String(init.body)) : undefined;
         calls.push({ method, path, body });
-        const created = { id: 'new-id', ...(body as object) };
+        // As the server answers: a new client comes with its sub-clients.
+        const created = {
+          id: 'new-id',
+          subClients: [],
+          ...(body as { name: string }),
+        };
         if (path === '/clients') {
-          clients.push(created as { id: string; name: string });
+          clients.push(created);
         }
         return new Response(JSON.stringify(created), { status: 200 });
       }
@@ -157,7 +162,9 @@ describe('ProjectDialog', () => {
 
     /** Restores ARCHIVED with `active` as the clients the server answers
         as active (unset: not answered yet), and returns the cache. */
-    async function restore(active?: Array<{ id: string; name: string }>) {
+    async function restore(
+      active?: Array<{ id: string; name: string; subClients: [] }>,
+    ) {
       const calls = pend();
       const closed = vi.fn();
       const qc = new QueryClient();
@@ -183,7 +190,9 @@ describe('ProjectDialog', () => {
     }
 
     it('returns the project to Active on the press, only where it belongs', async () => {
-      const { calls, list } = await restore([{ id: 'c1', name: 'Northwind' }]);
+      const { calls, list } = await restore([
+        { id: 'c1', name: 'Northwind', subClients: [] },
+      ]);
       expect(list({ archived: true })?.[0]?.archivedAt).toBeNull();
       expect(list()).toMatchObject([{ id: 'p1', archivedAt: null }]);
       // Another client's list is no place for it.
