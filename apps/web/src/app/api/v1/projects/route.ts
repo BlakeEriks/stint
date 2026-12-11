@@ -21,15 +21,26 @@ export const GET = handle(async (req: Request) => {
     query,
     q.includeArchived
       ? null
-      : db.from('clients').select('id').not('archived_at', 'is', null),
+      : Promise.all([
+          db.from('clients').select('id').not('archived_at', 'is', null),
+          db.from('sub_clients').select('id').not('archived_at', 'is', null),
+        ]),
   ]);
   if (error) throw error;
-  if (archived?.error) throw archived.error;
-  const gone = new Set((archived?.data ?? []).map((c) => c.id));
+  // The same holds for a project whose sub-client is archived.
+  const gone = new Set<string>();
+  for (const rows of archived ?? []) {
+    if (rows.error) throw rows.error;
+    for (const row of rows.data ?? []) gone.add(row.id);
+  }
 
   return NextResponse.json({
     projects: (data ?? [])
-      .filter((p) => !p.client_id || !gone.has(p.client_id))
+      .filter(
+        (p) =>
+          !(p.client_id && gone.has(p.client_id)) &&
+          !(p.sub_client_id && gone.has(p.sub_client_id)),
+      )
       .map(toProject),
   });
 });
@@ -44,6 +55,7 @@ export const POST = handle(async (req: Request) => {
       id: body.id ?? uuidv7(),
       user_id: userId,
       client_id: body.clientId ?? null,
+      sub_client_id: body.subClientId ?? null,
       name: body.name,
       hourly_rate: body.hourlyRate ?? null,
       is_billable_default: body.isBillableDefault ?? true,

@@ -173,10 +173,48 @@ export function toClient(r: ClientRow) {
   };
 }
 
+// ── sub-clients ────────────────────────────────────────────────────
+export interface SubClientRow {
+  id: string;
+  client_id: string;
+  name: string;
+  hourly_rate: Numeric;
+  color: string | null;
+  archived_at: string | null;
+}
+
+export const SUB_CLIENT_COLUMNS = columns<SubClientRow>()(
+  'id, client_id, name, hourly_rate, color, archived_at',
+);
+
+export function toSubClient(r: SubClientRow) {
+  return {
+    id: r.id,
+    clientId: r.client_id,
+    name: r.name,
+    hourlyRate: num(r.hourly_rate),
+    color: r.color,
+    archivedAt: r.archived_at,
+  };
+}
+
+/** Each client with its sub-clients, which arrive in name order. */
+export function withSubClients<C extends { id: string }>(
+  clients: C[],
+  rows: SubClientRow[],
+) {
+  const subs = rows.map(toSubClient);
+  return clients.map((c) => ({
+    ...c,
+    subClients: subs.filter((s) => s.clientId === c.id),
+  }));
+}
+
 // ── projects ───────────────────────────────────────────────────────
 export interface ProjectRow {
   id: string;
   client_id: string | null;
+  sub_client_id: string | null;
   name: string;
   hourly_rate: Numeric;
   is_billable_default: boolean;
@@ -184,13 +222,14 @@ export interface ProjectRow {
 }
 
 export const PROJECT_COLUMNS = columns<ProjectRow>()(
-  'id, client_id, name, hourly_rate, is_billable_default, archived_at',
+  'id, client_id, sub_client_id, name, hourly_rate, is_billable_default, archived_at',
 );
 
 export function toProject(r: ProjectRow) {
   return {
     id: r.id,
     clientId: r.client_id,
+    subClientId: r.sub_client_id,
     name: r.name,
     hourlyRate: num(r.hourly_rate),
     isBillableDefault: r.is_billable_default,
@@ -501,8 +540,15 @@ export const CLIENT_FIELDS = {
   paymentTermsDays: 'payment_terms_days',
 } as const;
 
+export const SUB_CLIENT_FIELDS = {
+  name: 'name',
+  hourlyRate: 'hourly_rate',
+  color: 'color',
+} as const;
+
 export const PROJECT_FIELDS = {
   clientId: 'client_id',
+  subClientId: 'sub_client_id',
   name: 'name',
   hourlyRate: 'hourly_rate',
   isBillableDefault: 'is_billable_default',
@@ -583,16 +629,16 @@ export function toBilling(
  *  week's split, its rate for what a period ready to invoice bills. */
 export type ProjectNameRow = Pick<
   ProjectRow,
-  'id' | 'name' | 'client_id' | 'hourly_rate'
+  'id' | 'name' | 'client_id' | 'sub_client_id' | 'hourly_rate'
 >;
 
 export const PROJECT_NAME_COLUMNS = columns<ProjectNameRow>()(
-  'id, name, client_id, hourly_rate',
+  'id, name, client_id, sub_client_id, hourly_rate',
 );
 
-/** Project id -> its client. */
+/** Project id -> who its work is for: its sub-client, else its client. */
 export const toClientOf = (rows: ProjectNameRow[]) =>
-  new Map(rows.map((p) => [p.id, p.client_id]));
+  new Map(rows.map((p) => [p.id, p.sub_client_id ?? p.client_id]));
 
 /** A stopped entry on no invoice, as the overlap and late-work rows read it. */
 export interface UninvoicedEntryRow {

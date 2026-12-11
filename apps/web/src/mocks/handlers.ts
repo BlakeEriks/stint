@@ -584,6 +584,7 @@ export const handlers = {
       id: uuidv7(db.now.getTime()),
       name: '',
       clientId: null,
+      subClientId: null,
       hourlyRate: null,
       isBillableDefault: true,
       archivedAt: null,
@@ -644,6 +645,7 @@ export const handlers = {
       billingSchedule: null,
       paymentTermsDays: null,
       archivedAt: null,
+      subClients: [],
       ...(await body<Partial<Client>>(request)),
     };
     db.clients.push(client);
@@ -1161,10 +1163,12 @@ export const handlers = {
         billingSchedule: null,
         paymentTermsDays: null,
         archivedAt: null,
+        subClients: [],
       });
     for (const p of preview.newProjects)
       db.projects.push({
         ...p,
+        subClientId: null,
         hourlyRate: null,
         isBillableDefault: true,
         archivedAt: null,

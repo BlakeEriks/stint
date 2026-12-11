@@ -155,12 +155,14 @@ const client = (c: Partial<Client> & Pick<Client, 'id' | 'name'>): Client => ({
   billingSchedule: null,
   paymentTermsDays: null,
   archivedAt: null,
+  subClients: [],
   ...c,
 });
 
 const project = (
   p: Partial<Project> & Pick<Project, 'id' | 'name' | 'clientId'>,
 ): Project => ({
+  subClientId: null,
   hourlyRate: null,
   isBillableDefault: p.clientId !== null,
   archivedAt: null,

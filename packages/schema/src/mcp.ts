@@ -24,7 +24,8 @@ export const McpTools = {
     .required()
     .extend({ id: uuid }),
   list_clients: z.object({ includeArchived: z.boolean().optional() }),
-  create_project: CreateProject,
+  /** No connector tool places a project under a sub-client. */
+  create_project: CreateProject.omit({ subClientId: true }),
   create_client: CreateClient,
   /** The client form's fields; archiving stays the user's. */
   update_client: UpdateClient.omit({ archived: true }).extend({ id: uuid }),

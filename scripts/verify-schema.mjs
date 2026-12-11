@@ -22,6 +22,7 @@ const EXPECTED = [
   'payment_profiles',
   'projects',
   'push_devices',
+  'sub_clients',
   'subscriptions',
   'time_entries',
   'user_settings',

@@ -121,6 +121,7 @@ export function ProjectDialog({
       id: existing?.id ?? uuidv7(),
       name: name.trim(),
       clientId,
+      subClientId: existing?.subClientId ?? null,
       hourlyRate: parseRate(hourlyRate),
       isBillableDefault: billable,
       archivedAt: existing?.archivedAt ?? null,

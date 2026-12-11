@@ -64,6 +64,7 @@ export const Scrolled: Story = {
       db.projects.push({
         id: id(300 + n),
         clientId: ids.northwind,
+        subClientId: null,
         name: `Workstream ${n}`,
         hourlyRate: null,
         isBillableDefault: true,
