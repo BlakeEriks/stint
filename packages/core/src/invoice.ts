@@ -182,7 +182,7 @@ function groupKey(
   summaryTexts: SummaryText[],
 ): string {
   if (mode === 'entry') return entry.id;
-  // Apart, so a sub-client named as its client is keeps its own line.
+  // A sub-client sharing its client's name still gets its own line.
   if (mode === 'sub_client' && entry.subClientName == null)
     return `${DIRECT}${rate}`;
   return `${describe(entry, mode, tz, rate, summaryText, summaryTexts)}\0${rate}`;

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { handle } from '@/lib/errors';
+import { ApiError, handle } from '@/lib/errors';
 import { requireSession } from '@/lib/auth';
 import { parseBody, parseQuery } from '@/lib/validate';
 import { PROJECT_COLUMNS, toProject } from '@/lib/rows';
@@ -48,6 +48,9 @@ export const GET = handle(async (req: Request) => {
 export const POST = handle(async (req: Request) => {
   const { userId, db } = await requireSession(req);
   const body = await parseBody(req, CreateProject);
+  // The same-client key can't refuse this: a null client skips it.
+  if (body.subClientId && !body.clientId)
+    throw new ApiError('VALIDATION_FAILED', 'A sub-client needs its client');
 
   const { data, error } = await db
     .from('projects')

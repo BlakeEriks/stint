@@ -1433,6 +1433,21 @@ test("a project sits under one of its own client's sub-clients, and leaves it wi
   );
   assert.equal(refused.status, 422);
 
+  // Internal work has no client, so no sub-client either.
+  const internal = await json(
+    await projects.POST(req('/projects', { name: 'Internal' })),
+  );
+  for (const res of [
+    await projects.POST(
+      req('/projects', { subClientId: SUB(1), name: 'Orphan' }),
+    ),
+    await project.PATCH(
+      patchReq('/projects/x', { subClientId: SUB(1) }),
+      ctx(internal.body.id),
+    ),
+  ])
+    assert.equal(res.status, 422);
+
   const back = await patch({ subClientId: null });
   assert.equal(back.body.subClientId, null);
   await patch({ subClientId: SUB(1) });

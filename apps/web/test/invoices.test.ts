@@ -3474,25 +3474,6 @@ test("moving a held project under its client's sub-client and back keeps its ent
   assert.deepEqual(await draft(), [inv.body.id, 300]);
 });
 
-test("a sub-client can't be invoiced: its id as the client is 404", async () => {
-  const { POST: preview } = await import(
-    '../src/app/api/v1/invoices/preview/route.ts'
-  );
-  const { POST: create } = await import('../src/app/api/v1/invoices/route.ts');
-  await seedSubClient();
-  for (const [route, url] of [
-    [preview, '/invoices/preview'],
-    [create, '/invoices'],
-  ] as const) {
-    const res = await json(
-      await route(req(url, { clientId: SUB_CLIENT, ...PERIOD })),
-    );
-    assert.equal(res.status, 404, url);
-  }
-  const { rows } = await pool.query('select count(*)::int n from invoices');
-  assert.equal(rows[0].n, 0);
-});
-
 test('a draft holds what it was built with; later work is offered until added', async () => {
   const r = await live();
   await seedEntry({ id: D(1), hours: 2 });

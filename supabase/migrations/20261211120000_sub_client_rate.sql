@@ -116,8 +116,9 @@ as $$
   order by 5 desc nulls last
 $$;
 
--- As `20261211100000_revenue_by_sub_client.sql` keyed it, by who the work
--- is for.
+-- The month's strip is keyed by who the work is for: a project's sub-client
+-- when it has one, else its client (`specs/020-sub-clients/`, FR-009).
+-- `unbilled_by_client` keeps grouping by `p.client_id`, who pays.
 create or replace function revenue_by_client(
   p_user_id uuid,
   p_from    timestamptz,
