@@ -473,7 +473,7 @@ same address as a custom connector in claude.ai.
 | `list_clients` | `GET /clients` |
 | `create_client` | `POST /clients` |
 | `update_client` | `PATCH /clients/:id`, without `archived` |
-| `create_project` | `POST /projects` |
+| `create_project` | `POST /projects`, without `subClientId` |
 
 **The token fence.** `requireSession` refuses a token carrying `client_id`
 unless `toolCall()` marked the `Request`, which only `/api/mcp` does. The
