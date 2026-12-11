@@ -154,9 +154,32 @@ const projects = [
   { id: 'p2', clientId: 'c1', name: 'Pro bono', hourlyRate: 0 },
   { id: 'p3', clientId: null, name: 'Admin', hourlyRate: null },
   { id: 'p4', clientId: 'c2', name: 'Pipeline', hourlyRate: null },
+  {
+    id: 'p5',
+    clientId: 'c1',
+    subClientId: 's1',
+    name: 'Storefront',
+    hourlyRate: null,
+  },
+  {
+    id: 'p6',
+    clientId: 'c1',
+    subClientId: 's2',
+    name: 'Audit',
+    hourlyRate: null,
+  },
 ];
 const clients = [
-  { id: 'c1', name: 'Northwind', hourlyRate: 150, currency: null },
+  {
+    id: 'c1',
+    name: 'Northwind',
+    hourlyRate: 150,
+    currency: null,
+    subClients: [
+      { id: 's1', name: 'Acme', hourlyRate: 165 },
+      { id: 's2', name: 'Zenith', hourlyRate: null },
+    ],
+  },
   { id: 'c2', name: 'Meridian', hourlyRate: null, currency: 'CAD' },
 ];
 const data = (entries: ExportEntry[], over = {}) => ({
@@ -176,20 +199,21 @@ const COL = {
   end: 2,
   hours: 3,
   client: 4,
-  project: 5,
-  task: 6,
-  billable: 7,
-  rate: 8,
-  source: 9,
-  amount: 10,
-  currency: 11,
-  invoice: 12,
+  subClient: 5,
+  project: 6,
+  task: 7,
+  billable: 8,
+  rate: 9,
+  source: 10,
+  amount: 11,
+  currency: 12,
+  invoice: 13,
 };
 
 test('the entries file has its header', () => {
   assert.equal(
     lines(entriesCsv(data([]), 'UTC'))[0],
-    'Date,Start,End,Hours,Client,Project,Task,Billable,Rate,Rate source,Amount,Currency,Invoice',
+    'Date,Start,End,Hours,Client,Sub-client,Project,Task,Billable,Rate,Rate source,Amount,Currency,Invoice',
   );
 });
 
@@ -200,6 +224,7 @@ test('an entry row reads US style, in the user’s zone', () => {
     '10:05 AM',
     '1.00',
     'Northwind',
+    '',
     'Warehouse',
     'Design review',
     'Yes',
@@ -227,13 +252,15 @@ test('the date is the local day the entry started', () => {
   );
 });
 
-test('rate precedence: entry, then project, then client, then default', () => {
+test('rate precedence: entry, project, sub-client, client, then default', () => {
   const r = (e: Partial<ExportEntry>) => {
     const c = row(e);
     return [c[COL.rate], c[COL.source]];
   };
   assert.deepEqual(r({ rateOverride: 90 }), ['90.00', 'entry']);
   assert.deepEqual(r({ projectId: 'p2' }), ['0.00', 'project']);
+  assert.deepEqual(r({ projectId: 'p5' }), ['165.00', 'sub_client']);
+  assert.deepEqual(r({ projectId: 'p6' }), ['150.00', 'client']);
   assert.deepEqual(r({}), ['150.00', 'client']);
   assert.deepEqual(r({ projectId: 'p3' }), ['100.00', 'default']);
 });
@@ -274,6 +301,15 @@ test('the invoice column names the invoice, or that it was billed elsewhere', ()
     row({ projectId: 'p3', invoicedElsewhere: true })[COL.invoice],
     'Invoiced elsewhere',
   );
+});
+
+test('a sub-client is named after the client who pays, empty with none', () => {
+  const under = row({ projectId: 'p5' });
+  assert.deepEqual(
+    [under[COL.client], under[COL.subClient], under[COL.project]],
+    ['Northwind', 'Acme', 'Storefront'],
+  );
+  assert.equal(row({})[COL.subClient], '');
 });
 
 test('no project means empty client and project; currency follows the client', () => {

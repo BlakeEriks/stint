@@ -169,22 +169,6 @@ export function roundMoney(amount: number): number {
   return Math.round(amount * 100) / 100;
 }
 
-/**
- * A scalar-returning `rpc` result as a number.
- *
- * PostgREST unwraps a scalar function to the value itself, while a plain
- * `select * from fn()` — which the route tests' shim runs — yields a one-row,
- * one-column set. Both shapes reach this, and `Number([{...}])` is `NaN`, so
- * the figure is normalized here rather than at the call site.
- *
- * Numerics arrive as strings either way.
- */
-export function scalar(data: unknown): number {
-  const v = Array.isArray(data) ? Object.values(data[0] ?? {})[0] : data;
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
-
 /** Whole days between two `YYYY-MM-DD` keys. Months are 1-based in a key. */
 export function daysBetweenKeys(from: string, to: string): number {
   const [fy = 0, fm = 1, fd = 1] = from.split('-').map(Number);

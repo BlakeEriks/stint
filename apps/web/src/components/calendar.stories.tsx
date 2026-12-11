@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { http } from 'msw';
 import { addDays, localDateKey, localDateTimeToInstant } from '@stint/core';
 import { account } from '@/mocks/db';
+import { withSubClients } from '@/mocks/fixtures';
 import { handlers } from '@/mocks/handlers';
 import { envelopes, ok } from '@/mocks/respond';
 import { ZONE } from '@/mocks/time.mts';
@@ -291,6 +292,25 @@ export const InternalWork: Story = {
     const swatch = item.querySelector('span[aria-hidden]') as HTMLElement;
     await expect(swatch.style.backgroundColor).toBe('');
     await expect(getComputedStyle(swatch).borderTopStyle).toBe('solid');
+  },
+};
+
+/** Work under a sub-client is in the sub-client's color, and the legend
+    names the sub-client in place of its client. */
+export const SubClients: Story = {
+  ...desktop,
+  parameters: account(withSubClients),
+  play: async ({ canvasElement }) => {
+    const page = await calendar(canvasElement);
+    const item = await page.findByText('Cascade Outfitters', {
+      selector: 'span',
+    });
+    await expect(item.querySelector('span[aria-hidden]')).toHaveStyle({
+      backgroundColor: 'rgb(66, 181, 154)',
+    });
+    await expect(page.getByText('Pinecrest Foods')).toBeVisible();
+    // All of Northwind's time this week is under a sub-client.
+    await expect(page.queryByText('Northwind Trading')).toBeNull();
   },
 };
 

@@ -18,6 +18,7 @@ import {
   type WrittenEntry,
   type Client,
   type Project,
+  type SubClient,
 } from '@stint/client';
 import type { z } from 'zod';
 import type * as schema from '@stint/schema';
@@ -31,6 +32,7 @@ export {
   type Project,
   type Stats,
   type StoppedTimer,
+  type SubClient,
   type Summary,
   type TaskNameSuggestion,
   type TimeEntry,
@@ -139,8 +141,14 @@ export type ProjectInput = Partial<Omit<Project, 'id' | 'archivedAt'>> &
   Pick<Project, 'name'>;
 
 /** Everything a client is created or edited with. `id` is server-defaulted. */
-export type ClientInput = Partial<Omit<Client, 'id' | 'archivedAt'>> &
+export type ClientInput = Partial<
+  Omit<Client, 'id' | 'archivedAt' | 'subClients'>
+> &
   Pick<Client, 'name'>;
+
+/** Everything a sub-client is created or edited with; its client never
+ *  changes. */
+export type SubClientInput = Pick<SubClient, 'name' | 'hourlyRate' | 'color'>;
 
 export type SettingsInput = Partial<Settings>;
 
@@ -308,6 +316,20 @@ export const api = {
       active before it was archived comes back, and nothing else. */
   restoreClient: (id: string) =>
     request<Client>('PATCH', `/clients/${id}`, { archived: false }),
+
+  /** `id` is a client-generated UUIDv7, so a retry lands on the same row. */
+  createSubClient: (clientId: string, body: SubClientInput & { id: string }) =>
+    request<SubClient>('POST', `/clients/${clientId}/sub-clients`, body),
+
+  updateSubClient: (id: string, body: SubClientInput) =>
+    request<SubClient>('PATCH', `/sub-clients/${id}`, body),
+
+  /** Archival, not deletion — invoices name it. */
+  archiveSubClient: (id: string) =>
+    request<void>('DELETE', `/sub-clients/${id}`),
+
+  restoreSubClient: (id: string) =>
+    request<SubClient>('PATCH', `/sub-clients/${id}`, { archived: false }),
 
   calendar: (params: { from: string; to: string; tz: string }) => {
     const q = new URLSearchParams(params);

@@ -34,6 +34,7 @@ import type {
   Invoice,
   PaymentProfile,
   Project,
+  SubClient,
   TimeEntry,
 } from '@/lib/client/api';
 import { csvResponse } from '@/lib/exports';
@@ -98,6 +99,9 @@ function applyArchived<T>(
     archivedAt: archived ? db.now.toISOString() : null,
   } as T;
 }
+
+const subClientById = (db: Db, id: unknown) =>
+  db.clients.flatMap((c) => c.subClients).find((s) => s.id === id);
 
 type CreateInvoice = z.infer<typeof schema.CreateInvoice>;
 type Preview = NonNullable<ReturnType<typeof invoicePreview>>;
@@ -562,15 +566,20 @@ export const handlers = {
     const q = query(request);
     const clientId = q.get('clientId');
     const db = getDb();
-    // As the route: an archived client's projects count as archived.
+    // As the route: an archived client's projects count as archived, and
+    // an archived sub-client's.
     const gone = new Set(
-      db.clients.filter((c) => c.archivedAt !== null).map((c) => c.id),
+      [...db.clients, ...db.clients.flatMap((c) => c.subClients)]
+        .filter((c) => c.archivedAt !== null)
+        .map((c) => c.id),
     );
     const projects = db.projects
       .filter(
         (p) =>
           (q.get('includeArchived') === 'true' ||
-            (p.archivedAt === null && !(p.clientId && gone.has(p.clientId)))) &&
+            (p.archivedAt === null &&
+              !(p.clientId && gone.has(p.clientId)) &&
+              !(p.subClientId && gone.has(p.subClientId)))) &&
           (!clientId || p.clientId === clientId),
       )
       .sort(byName);
@@ -601,9 +610,14 @@ export const handlers = {
       const i = db.projects.findIndex((p) => p.id === params.id);
       const project = db.projects[i];
       if (!project) return missing('Project');
+      const patch = await body<Partial<Project>>(request);
       db.projects[i] = {
         ...project,
-        ...applyArchived(db, await body<Partial<Project>>(request)),
+        // As the route: it can't stay under a sub-client of a client it left.
+        ...(patch.clientId !== undefined && patch.subClientId === undefined
+          ? { subClientId: null }
+          : {}),
+        ...applyArchived(db, patch),
       };
       return ok(schema.Project, db.projects[i]);
     },
@@ -624,6 +638,7 @@ export const handlers = {
       .filter(
         (c) => q.get('includeArchived') === 'true' || c.archivedAt === null,
       )
+      .map((c) => ({ ...c, subClients: [...c.subClients].sort(byName) }))
       .sort(byName);
     return q.get('withScale') === 'true'
       ? ok(envelopes.clientsWithScale, { clients: clients.map(withScale(db)) })
@@ -672,6 +687,51 @@ export const handlers = {
     const client = byId(db.clients, params.id);
     if (!client) return missing('Client');
     client.archivedAt = db.now.toISOString();
+    return noContent();
+  }),
+
+  createSubClient: http.post(
+    `${API}/clients/:id/sub-clients`,
+    async ({ params, request }) => {
+      const db = getDb();
+      const client = byId(db.clients, params.id);
+      if (!client) return missing('Client');
+      const input = await body<Partial<SubClient>>(request);
+      // As the route: a replayed create answers with what already exists.
+      const existing = subClientById(db, input.id);
+      if (existing) return ok(schema.SubClient, existing);
+      const subClient: SubClient = {
+        id: uuidv7(db.now.getTime()),
+        name: '',
+        hourlyRate: null,
+        color: null,
+        ...input,
+        clientId: client.id,
+        archivedAt: null,
+      };
+      client.subClients.push(subClient);
+      return ok(schema.SubClient, subClient, 201);
+    },
+  ),
+
+  updateSubClient: http.patch(
+    `${API}/sub-clients/:id`,
+    async ({ params, request }) => {
+      const db = getDb();
+      const subClient = subClientById(db, params.id);
+      if (!subClient) return missing('Sub-client');
+      // Its client never changes, so one sent is dropped, as the schema does.
+      const { clientId: _, ...patch } = await body<Partial<SubClient>>(request);
+      Object.assign(subClient, applyArchived(db, patch));
+      return ok(schema.SubClient, subClient);
+    },
+  ),
+
+  archiveSubClient: http.delete(`${API}/sub-clients/:id`, ({ params }) => {
+    const db = getDb();
+    const subClient = subClientById(db, params.id);
+    if (!subClient) return missing('Sub-client');
+    subClient.archivedAt = db.now.toISOString();
     return noContent();
   }),
 

@@ -7,6 +7,7 @@ import {
   measured,
 } from '../src/duration.ts';
 import { resolveRate, resolveRateSource } from '../src/rates.ts';
+import { firstUnusedColor } from '../src/colors.ts';
 import { uuidv7 } from '../src/uuid.ts';
 import {
   currencySymbol,
@@ -57,38 +58,36 @@ test('measured fills in a running entry and leaves a stopped one', () => {
   assert.equal(measured(stopped, now), stopped);
 });
 
-test('rate resolution walks all four levels', () => {
-  assert.equal(
-    resolveRate({
-      entryRateOverride: 999,
-      projectRate: 175,
-      clientRate: 150,
-      userDefaultRate: 100,
-    }),
-    999,
-  );
-  assert.equal(
-    resolveRate({ projectRate: 175, clientRate: 150, userDefaultRate: 100 }),
-    175,
-  );
-  assert.equal(resolveRate({ clientRate: 150, userDefaultRate: 100 }), 150);
-  assert.equal(resolveRate({ userDefaultRate: 100 }), 100);
+/* Every level set, then each removed from the top: the next one down
+   answers, at its own rate and at 0. */
+test('rate resolution walks all five levels, and 0 stops at each', () => {
+  const levels = [
+    ['entryRateOverride', 'entry'],
+    ['projectRate', 'project'],
+    ['subClientRate', 'sub_client'],
+    ['clientRate', 'client'],
+    ['userDefaultRate', 'default'],
+  ] as const;
+  levels.forEach(([key, source], i) => {
+    const below = Object.fromEntries(
+      levels.slice(i + 1).map(([k], n) => [k, 100 + n]),
+    );
+    for (const rate of [175, 0]) {
+      const ctx = { ...below, [key]: rate };
+      assert.equal(resolveRate(ctx), rate, `${key} ${rate}`);
+      assert.equal(resolveRateSource(ctx), source, `${key} ${rate}`);
+    }
+  });
   assert.equal(resolveRate({}), null);
-});
-
-test('rate resolution treats 0 as a real rate, not absent', () => {
-  // A deliberate 0 (pro bono) must not fall through to a lower level.
-  assert.equal(resolveRate({ projectRate: 0, clientRate: 150 }), 0);
-  assert.equal(
-    resolveRateSource({ projectRate: 0, clientRate: 150 }),
-    'project',
-  );
-});
-
-test('rate source is reported for the UI', () => {
-  assert.equal(resolveRateSource({ entryRateOverride: 10 }), 'entry');
-  assert.equal(resolveRateSource({ clientRate: 150 }), 'client');
   assert.equal(resolveRateSource({}), 'none');
+});
+
+test('firstUnusedColor is the first palette color not in use, else null', () => {
+  const palette = ['#AA0000', '#00BB00', '#0000CC'] as const;
+  assert.equal(firstUnusedColor(palette, []), '#AA0000');
+  assert.equal(firstUnusedColor(palette, ['#aa0000', null]), '#00BB00');
+  assert.equal(firstUnusedColor(palette, ['#00BB00', undefined]), '#AA0000');
+  assert.equal(firstUnusedColor(palette, [...palette]), null);
 });
 
 test('uuidv7 is time-ordered and well-formed', () => {

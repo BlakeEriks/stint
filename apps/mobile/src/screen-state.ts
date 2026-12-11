@@ -14,19 +14,24 @@ export const RECENT_FETCHED = RECENT + 1;
 
 export type Lookup = (id: string) => PickerProject | undefined;
 
-/** Each project as the picker and Recent show it: its client's name and color. */
+/**
+ * Each project as the picker and Recent show it: its client's name and
+ * color, or its sub-client's in their place, which has the client's color
+ * when it has none of its own.
+ */
 export function projectLookup(projects: Project[], clients: Client[]): Lookup {
   const clientById = new Map(clients.map((c) => [c.id, c]));
   const byId = new Map(
     projects.map((p): [string, PickerProject] => {
       const client = p.clientId ? clientById.get(p.clientId) : undefined;
+      const sub = client?.subClients.find((s) => s.id === p.subClientId);
       return [
         p.id,
         {
           id: p.id,
           name: p.name,
-          clientName: client?.name ?? null,
-          color: client?.color ?? null,
+          clientName: sub?.name ?? client?.name ?? null,
+          color: sub?.color ?? client?.color ?? null,
         },
       ];
     }),

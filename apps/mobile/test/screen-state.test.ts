@@ -15,7 +15,14 @@ const lookup = projectLookup(
     { id: 'p1', name: 'Warehouse dashboard', clientId: 'c1' },
     { id: 'p2', name: 'Admin and invoicing', clientId: null },
   ] as never,
-  [{ id: 'c1', name: 'Northwind Trading', color: '#6EA1E2' }] as never,
+  [
+    {
+      id: 'c1',
+      name: 'Northwind Trading',
+      color: '#6EA1E2',
+      subClients: [],
+    },
+  ] as never,
 );
 const name = (taskName: string, projectId: string | null) => ({
   taskName,
@@ -168,4 +175,32 @@ test('refused for good is off, with no prompt', () => {
     next: 'off',
     redraw: false,
   });
+});
+
+test('a project under a sub-client shows it in place of the client', () => {
+  const under = projectLookup(
+    [
+      { id: 'p1', name: 'Site', clientId: 'c1', subClientId: 's1' },
+      { id: 'p2', name: 'App', clientId: 'c1', subClientId: 's2' },
+      { id: 'p3', name: 'Retainer', clientId: 'c1', subClientId: null },
+    ] as never,
+    [
+      {
+        id: 'c1',
+        name: 'Agency',
+        color: '#6EA1E2',
+        subClients: [
+          { id: 's1', name: 'Northwind', color: '#E26E6E' },
+          { id: 's2', name: 'Globex', color: null },
+        ],
+      },
+    ] as never,
+  );
+  const shown = (id: string) => {
+    const p = under(id);
+    return [p?.clientName, p?.color];
+  };
+  assert.deepEqual(shown('p1'), ['Northwind', '#E26E6E']);
+  assert.deepEqual(shown('p2'), ['Globex', '#6EA1E2']);
+  assert.deepEqual(shown('p3'), ['Agency', '#6EA1E2']);
 });

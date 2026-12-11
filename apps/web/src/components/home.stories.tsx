@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { localDateKey } from '@stint/core';
-import { account } from '@/mocks/db';
-import { entry, id, ids } from '@/mocks/fixtures';
+import { account, running } from '@/mocks/db';
+import { entry, id, ids, withSubClients } from '@/mocks/fixtures';
 import { ZONE } from '@/mocks/time.mts';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -78,6 +78,69 @@ export const Light: Story = { ...light };
 /** A timer running: its task leads Today, and the timer bar counts it.
  *  Earned, the week's bar and the month count the session so far. */
 export const Running: Story = { ...desktop, parameters: account('running') };
+
+/** Work under sub-clients (US1 scenarios 3, 4 and 8): today's pips, the
+ *  week's bars, the month's strip and legend, and the running timer's tag
+ *  take the sub-client's color, the legend names each sub-client, and time
+ *  directly under the client keeps the client's color and name. */
+export const SubClients: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    withSubClients(db);
+    const today = localDateKey(db.now, ZONE);
+    db.entries.push(
+      entry(9001, today, '12:45', 45, ids.planning, 'Quarterly roadmap'),
+      running(db, '13:45', ids.rush, 'Checkout timeout fix'),
+    );
+  }),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const cascade = 'rgb(66, 181, 154)';
+    const pinecrest = 'rgb(211, 139, 89)';
+    const northwind = 'rgb(110, 161, 226)';
+    const one = (selector: string) =>
+      canvasElement.querySelector(selector) as HTMLElement;
+
+    const pip = (task: string) =>
+      [...canvasElement.querySelectorAll('[data-task]')]
+        .find((row) => row.textContent?.startsWith(task))
+        ?.querySelector('span[aria-hidden][style]');
+    await waitFor(async () => {
+      await expect(pip('Filter panel and saved views')).toHaveStyle({
+        backgroundColor: cascade,
+      });
+      await expect(pip('Quarterly roadmap')).toHaveStyle({
+        backgroundColor: northwind,
+      });
+    });
+
+    const tag = within(page.getByRole('region', { name: 'Timer' })).getByText(
+      'Rush: peak season fixes',
+    ).parentElement as HTMLElement;
+    await expect(tag.querySelector('[aria-hidden]')).toHaveStyle({
+      backgroundColor: pinecrest,
+    });
+
+    // Keyed by who the work is for: a sub-client's id, else the client's.
+    for (const [key, color, name] of [
+      [ids.cascade, cascade, 'Cascade Outfitters'],
+      [ids.pinecrest, pinecrest, 'Pinecrest Foods'],
+      [ids.northwind, northwind, 'Northwind Trading'],
+    ] as const) {
+      await expect(one(`[data-segment="${key}"]`)).toHaveStyle({
+        backgroundColor: color,
+      });
+      await expect(one(`[data-band="${key}"]`)).toHaveStyle({
+        backgroundColor: color,
+      });
+      const legend = one(`[data-legend-key="${key}"]`);
+      await expect(legend).toHaveTextContent(name);
+      await expect(legend.querySelector('[aria-hidden]')).toHaveStyle({
+        backgroundColor: color,
+      });
+    }
+  },
+};
 
 /** The fill as painted: 255 is opaque, whatever color syntax it computes to. */
 function alpha(el: Element) {

@@ -1,7 +1,7 @@
 'use client';
 
 import { formatCurrency, resolveRate, resolveRateSource } from '@stint/core';
-import type { Client, Project } from '@/lib/client/api';
+import type { Client, Project, SubClient } from '@/lib/client/api';
 
 const SOURCE = {
   entry: 'own rate',
@@ -31,10 +31,14 @@ export const rateLabel = (rate: number, client: Client | null) =>
  */
 export function ProjectRate({
   project,
+  subClient,
   client,
   userDefaultRate,
 }: {
   project: Project;
+  /** The sub-client the project sits under, whose rate comes before the
+   *  client's. */
+  subClient?: SubClient;
   client: Client | null;
   userDefaultRate: number | null;
 }) {
@@ -44,6 +48,7 @@ export function ProjectRate({
 
   const ctx = {
     projectRate: project.hourlyRate,
+    subClientRate: subClient?.hourlyRate ?? null,
     clientRate: client?.hourlyRate ?? null,
     userDefaultRate,
   };

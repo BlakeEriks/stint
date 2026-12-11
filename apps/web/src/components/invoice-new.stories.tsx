@@ -8,11 +8,12 @@ import { useEffect, useReducer } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account, getDb } from '@/mocks/db';
 import type { Db } from '@/mocks/fixtures';
-import { ids } from '@/mocks/fixtures';
+import { ids, withSubClients } from '@/mocks/fixtures';
 import { handlers } from '@/mocks/handlers';
 import {
   at,
   desktop,
+  expectOpen,
   menuOpen,
   phone,
   screen,
@@ -994,6 +995,62 @@ export const AttachDetail: Story = {
       '[data-content-panel]',
     ) as HTMLElement;
     await expect(panel.scrollHeight).toBe(panel.clientHeight);
+  },
+};
+
+/** A client with sub-clients is offered By sub-client, between By project
+    and By day (US2 scenario 2): one line per sub-client and rate, and one
+    under the client's name for its direct time. */
+export const BySubClient: Story = {
+  ...desktop,
+  parameters: {
+    ...menuOpen,
+    ...account((db) => {
+      withSubClients(db);
+      // Direct time in the period, beside the sub-clients'.
+      for (const e of db.entries)
+        if (e.taskName === 'Carrier label retries') e.projectId = ids.planning;
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const page = await chooseNorthwind(canvasElement);
+    await userEvent.click(
+      await page.findByRole('button', { name: 'Show time as' }),
+    );
+    await expect(
+      (await page.findAllByRole('menuitemradio'))
+        .map((item) => item.textContent)
+        .slice(3),
+    ).toEqual([
+      'By projectOne line per project.',
+      'By sub-clientOne line per sub-client and rate.',
+      'By dayOne line per day worked.',
+    ]);
+    await userEvent.keyboard('{Escape}');
+    await pickGrouping(page, /By sub-client/);
+    await settled(page);
+    const lines = within(sheet(page));
+    for (const name of ['Cascade Outfitters', 'Pinecrest Foods'])
+      await expect(lines.getAllByText(name).length).toBeGreaterThan(0);
+    // No project's name: a line is a sub-client, or the client.
+    await expect(lines.queryByText('Warehouse dashboard')).toBeNull();
+  },
+};
+
+/** A client with no sub-clients isn't offered By sub-client. */
+export const NoSubClientGrouping: Story = {
+  ...desktop,
+  parameters: menuOpen,
+  play: async ({ canvasElement }) => {
+    const page = await chooseNorthwind(canvasElement);
+    await userEvent.click(
+      await page.findByRole('button', { name: 'Show time as' }),
+    );
+    await expectOpen(canvasElement, 'menu');
+    await expect(page.getAllByRole('menuitemradio')).toHaveLength(5);
+    await expect(
+      page.queryByRole('menuitemradio', { name: /By sub-client/ }),
+    ).toBeNull();
   },
 };
 

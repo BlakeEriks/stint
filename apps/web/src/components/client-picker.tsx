@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { TriggerChevron, triggerClass } from './field';
 import { Swatch } from './swatch';
-import type { Client } from '@/lib/client/api';
+import type { Client, SubClient } from '@/lib/client/api';
 import { Check, Plus } from 'lucide-react';
 
 /** "No client" is a real choice, not an absent one, so it needs a value. */
@@ -37,12 +37,18 @@ function Tick({ on }: { on: boolean }) {
  * Radix's Select hosts. The color belongs to the client, so this is the one
  * control where the swatch is the subject rather than an inherited mark.
  *
+ * Given `subClientId`, it also places a project: each client's active
+ * sub-clients sit indented beneath it, and choosing one answers with both
+ * ids. Without it the list is clients only, as an invoice's Client field
+ * needs: a sub-client is never invoiced.
+ *
  * Radix supplies arrow-key navigation, typeahead, focus return to the trigger
  * on close, and `aria-checked` from the radio group.
  */
 export function ClientPicker({
   clients,
   value,
+  subClientId,
   onChange,
   onAdd,
   placeholder = 'No client — internal work',
@@ -52,7 +58,10 @@ export function ClientPicker({
 }: {
   clients: Client[];
   value: string | null;
-  onChange: (id: string | null) => void;
+  /** The chosen client's sub-client, or null for directly under it. Given,
+   *  null included, the menu lists sub-clients too. */
+  subClientId?: string | null;
+  onChange: (id: string | null, subClientId: string | null) => void;
   /** Given, the menu grows a `+ Add a client…` item below a separator. */
   onAdd?: () => void;
   /** What the trigger reads when nothing is chosen. */
@@ -63,6 +72,14 @@ export function ClientPicker({
   autoFocus?: boolean;
 }) {
   const selected = value ? clients.find((c) => c.id === value) : undefined;
+  /* From every sub-client, archived too: a project keeps naming the one it
+     sits under, though the menu no longer offers it. */
+  const under = selected?.subClients.find((s) => s.id === subClientId);
+  const pick = (v: string) => {
+    if (v === NONE) return onChange(null, null);
+    const sub = clients.flatMap((c) => c.subClients).find((s) => s.id === v);
+    onChange(sub ? sub.clientId : v, sub ? sub.id : null);
+  };
 
   return (
     <DropdownMenu>
@@ -73,7 +90,7 @@ export function ClientPicker({
         className={triggerClass}
       >
         {selected ? (
-          <Row client={selected} />
+          <Row client={selected} subClient={under} />
         ) : (
           <span className="truncate text-subtle">{placeholder}</span>
         )}
@@ -87,20 +104,35 @@ export function ClientPicker({
         className="max-h-72 w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto"
       >
         <DropdownMenuRadioGroup
-          value={value ?? NONE}
-          onValueChange={(v) => onChange(v === NONE ? null : v)}
+          value={subClientId ?? value ?? NONE}
+          onValueChange={pick}
         >
           <DropdownMenuRadioItem value={NONE} className={ROW}>
             <span className="flex-1 text-subtle">{placeholder}</span>
             <Tick on={value === null} />
           </DropdownMenuRadioItem>
 
-          {clients.map((c) => (
+          {clients.flatMap((c) => [
             <DropdownMenuRadioItem key={c.id} value={c.id} className={ROW}>
               <Row client={c} />
-              <Tick on={value === c.id} />
-            </DropdownMenuRadioItem>
-          ))}
+              <Tick on={value === c.id && !subClientId} />
+            </DropdownMenuRadioItem>,
+            ...(subClientId === undefined
+              ? []
+              : c.subClients
+                  .filter((s) => s.archivedAt == null)
+                  .map((s) => (
+                    <DropdownMenuRadioItem
+                      key={s.id}
+                      value={s.id}
+                      className={`${ROW} pl-6`}
+                    >
+                      <Swatch color={s.color ?? c.color} />
+                      <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                      <Tick on={subClientId === s.id} />
+                    </DropdownMenuRadioItem>
+                  ))),
+          ])}
         </DropdownMenuRadioGroup>
 
         {onAdd ? (
@@ -120,12 +152,22 @@ export function ClientPicker({
   );
 }
 
-/** One client, in a menu row or as the trigger's current value. */
-function Row({ client }: { client: Client }) {
+/** One client, in a menu row or as the trigger's current value, where a
+    project under a sub-client reads "sub-client · client". */
+function Row({ client, subClient }: { client: Client; subClient?: SubClient }) {
   return (
     <>
-      <Swatch color={client.color} />
-      <span className="min-w-0 flex-1 truncate">{client.name}</span>
+      <Swatch color={subClient?.color ?? client.color} />
+      <span className="min-w-0 flex-1 truncate">
+        {subClient ? (
+          <>
+            {subClient.name}{' '}
+            <span className="type-support text-subtle">· {client.name}</span>
+          </>
+        ) : (
+          client.name
+        )}
+      </span>
     </>
   );
 }

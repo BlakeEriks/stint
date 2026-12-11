@@ -360,7 +360,11 @@ test('ready to invoice: the most recent ended period no invoice covers', () => {
    as its last invoice was (summary with none). */
 test('ready to invoice: the amount, each entry at the rate that bills it', () => {
   const rated = (
-    rates: { rateOverride?: number | null; projectRate?: number | null },
+    rates: {
+      rateOverride?: number | null;
+      projectRate?: number | null;
+      subClientRate?: number | null;
+    },
     durationSeconds = 3600,
   ) => ({ ...work(IN_SEP), durationSeconds, ...rates });
   const thirds = [1, 2, 3].map((i) => ({ ...rated({}, 1200), id: `e${i}` }));
@@ -382,6 +386,7 @@ test('ready to invoice: the amount, each entry at the rate that bills it', () =>
       200,
     ],
     ['then the project', [rated({ projectRate: 100 })], 150, 50, 100],
+    ['then the sub-client', [rated({ subClientRate: 120 })], 150, 50, 120],
     ['then the client', [rated({})], 150, 50, 150],
     ['then the default', [rated({})], null, 50, 50],
     ['a zero rate bills nothing', [rated({ rateOverride: 0 })], 150, 50, 0],

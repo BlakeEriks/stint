@@ -72,8 +72,8 @@ color fact is text on the accent (`--text-on-accent`, `tokens:validate`).
   never darker than the surface under it. Adjacent surfaces are judged by
   OKLCH ΔL; the numbers come from the generators in
   `docs/design/deriving-color.md`, never a hand-edited hex.
-- **Color belongs to the client**, through `useProjectColors()`. Internal
-  work gets none.
+- **Color belongs to the client, or to its sub-client when the project has
+  one**, through `useProjectColors()`. Internal work gets none.
 - **A home card ships only with a number the user can't work out in their
   head, or a row they can act on.**
 - **Motion reports a change; it never announces one**, except the toast's
@@ -241,7 +241,8 @@ anticipation of one.
   Home asks for it over the blurred cards.
 - **Archive, never delete**, wherever invoices or entries reference the
   record.
-- **A picker row is swatch, name, then the client muted.** Internal work gets
+- **A picker row is swatch, name, then the client muted**, or the
+  sub-client in the client's place. Internal work gets
   no client text and no color; the absence is the answer.
 
 `components/ui/` holds **vendored shadcn**, rewritten to our tokens at install

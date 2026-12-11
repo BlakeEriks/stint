@@ -26,6 +26,27 @@ struct TimerModelTests {
         await model.signOut()
     }
 
+    @Test func aProjectUnderASubClientHasItsColor() async throws {
+        let model = try await signedInModel()
+        let project = { (id: String, sub: String) in
+            #"{"id":"\#(id)","clientId":"c1","subClientId":\#(sub),"name":"\#(id)","hourlyRate":null,"isBillableDefault":true,"archivedAt":null}"#
+        }
+        APIStub.routes["/projects"] = (200, Data(
+            #"{"projects":[\#(project("p1", #""s1""#)),\#(project("p2", #""s2""#)),\#(project("p3", "null"))]}"#.utf8
+        ))
+        APIStub.routes["/clients"] = (200, Data(
+            #"""
+            {"clients":[{"id":"c1","name":"Agency","color":"#3366FF","subClients":[
+              {"id":"s1","clientId":"c1","name":"Northwind","hourlyRate":null,"color":"#FF3366","archivedAt":null},
+              {"id":"s2","clientId":"c1","name":"Globex","hourlyRate":null,"color":null,"archivedAt":null}
+            ]}]}
+            """#.utf8
+        ))
+        await model.refresh()
+        #expect(model.projectColors == ["p1": "#FF3366", "p2": "#3366FF", "p3": "#3366FF"])
+        await model.signOut()
+    }
+
     @Test func archivingTheDraftProjectClearsIt() async throws {
         let model = try await signedInModel()
         APIStub.routes["/projects"] = (200, projects([("p1", "Website"), ("p2", "Audit")]))

@@ -224,6 +224,15 @@ the one shape a caller is most likely to send.
 Deletion is **archival** (`archivedAt`), never destructive — historical
 invoices reference these rows. `DELETE` returns `204`.
 
+**A client carries its `subClients`**, archived ones included, in name order.
+`POST /clients/:id/sub-clients` adds one (`name`, and optional `hourlyRate`
+and `color`); `PATCH /sub-clients/:id` edits it or sets `archived`, and
+`DELETE /sub-clients/:id` archives it. A sub-client never moves to another
+client. A project's `subClientId` places it under one of its `clientId`'s
+sub-clients, and any other is refused with `422`; a `PATCH` that changes
+`clientId` and sends no `subClientId` clears it. `GET /projects` leaves out
+the projects of an archived sub-client, as it does an archived client's.
+
 **Filters, all optional:**
 
 | Param | On | Effect |
@@ -337,8 +346,9 @@ allocates a gapless number — it must never be a surprise.
 their own address; `PATCH /status` records that it went out.
 `docs/positioning.md` says why.
 
-`grouping_mode` (`summary | entry | task | project | day`) controls whether the
-invoice lists every entry or sums them. `summary` is one line per rate
+`grouping_mode` (`summary | entry | task | project | sub_client | day`)
+controls whether the invoice lists every entry or sums them. `sub_client` is
+one line per sub-client and rate, the client's own time last under its name. `summary` is one line per rate
 carrying `summaryText`, or its own text from `summaryTexts` (`[{ rate, text
 }]`), which the invoice keeps as `summaryText` and `summaryTexts`. All are
 frozen onto the invoice.
@@ -359,7 +369,7 @@ by every one when `recurring`. The amount is in the client's currency.
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/exports/entries` | `?tz`. Every finished entry as a `text/csv` attachment, `stint-entries-<today in tz>.csv`, oldest first: local date and times, billed hours, client, project, task, billable, the rate `resolveRate()` gives it now and its source, the amount an invoice would bill (empty for non-billable or unrated work), currency, and the billing invoice's number or `Invoiced elsewhere`. |
+| `GET` | `/exports/entries` | `?tz`. Every finished entry as a `text/csv` attachment, `stint-entries-<today in tz>.csv`, oldest first: local date and times, billed hours, client, sub-client, project, task, billable, the rate `resolveRate()` gives it now and its source, the amount an invoice would bill (empty for non-billable or unrated work), currency, and the billing invoice's number or `Invoiced elsewhere`. |
 | `GET` | `/exports/invoices` | `?tz`. Every invoice, any status, as a `text/csv` attachment, newest issue date first, with its dates, totals, and client name (`billTo.name`). An issued invoice's are frozen, so renaming a client doesn't change its row; a draft's row has the work it holds as it stands now. Both files are UTF-8 with a BOM, CRLF, US dates (`MM/DD/YYYY`), and money as plain two-place decimals; a text cell a spreadsheet would run as a formula gets a leading `'`. |
 
 ## Feedback

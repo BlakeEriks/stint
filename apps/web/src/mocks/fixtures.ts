@@ -16,6 +16,7 @@ import type {
   PaymentProfile,
   Project,
   Settings,
+  SubClient,
   InvoiceLineItem,
   UnratedEntry,
   TimeEntry,
@@ -98,12 +99,20 @@ export const ids = {
   meridian: id(102),
   byrne: id(103),
   oldEngagement: id(104),
+  alder: id(111),
+  cascade: id(112),
+  juniper: id(113),
+  pinecrest: id(114),
   warehouse: id(201),
   rush: id(202),
   pipeline: id(203),
   brand: id(204),
   legacy: id(205),
   admin: id(206),
+  planning: id(211),
+  labels: id(212),
+  returns: id(213),
+  orders: id(214),
   ach: id(401),
   wire: id(402),
   claudeMax: id(601),
@@ -168,6 +177,58 @@ const project = (
   archivedAt: null,
   ...p,
 });
+
+const subClient = (
+  s: Partial<SubClient> & Pick<SubClient, 'id' | 'name'>,
+): SubClient => ({
+  clientId: ids.northwind,
+  hourlyRate: null,
+  color: null,
+  archivedAt: null,
+  ...s,
+});
+
+/**
+ * Northwind as `specs/020-sub-clients/design` draws it: three sub-clients
+ * with projects, one of them with its own rate, an archived one, and a
+ * project still directly under the client. The seed has none, since a user
+ * with no sub-clients must see nothing new; a story asks for them.
+ */
+export function withSubClients(db: Db) {
+  const northwind = db.clients.find((c) => c.id === ids.northwind)!;
+  northwind.subClients = [
+    subClient({ id: ids.alder, name: 'Alder Supply', color: '#35AFC9' }),
+    subClient({
+      id: ids.cascade,
+      name: 'Cascade Outfitters',
+      color: '#42B59A',
+    }),
+    subClient({
+      id: ids.juniper,
+      name: 'Juniper Home',
+      color: '#C984BA',
+      archivedAt: '2026-06-30T16:00:00.000Z',
+    }),
+    subClient({
+      id: ids.pinecrest,
+      name: 'Pinecrest Foods',
+      color: '#D38B59',
+      hourlyRate: 165,
+    }),
+  ];
+  for (const p of db.projects) {
+    if (p.id === ids.warehouse) p.subClientId = ids.cascade;
+    if (p.id === ids.rush) p.subClientId = ids.pinecrest;
+  }
+  const under = (id: string, subClientId: string | null, name: string) =>
+    project({ id, clientId: ids.northwind, subClientId, name });
+  db.projects.push(
+    under(ids.planning, null, 'Account planning'),
+    under(ids.labels, ids.alder, 'Label printing'),
+    under(ids.returns, ids.cascade, 'Returns portal'),
+    under(ids.orders, ids.pinecrest, 'Order tracking'),
+  );
+}
 
 /** A stopped entry, `minutes` long, starting at `time` on `date` locally. */
 export function entry(

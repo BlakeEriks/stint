@@ -123,20 +123,33 @@ async function loadBillableEntries(
     periodEnd: string;
     tz: string;
     userDefaultRate: number | null;
+    clientName: string;
     clientRate: number | null;
     draftId?: string;
     held: boolean;
   },
 ): Promise<BillableEntry[]> {
-  const { data: projects, error: projectError } = await db
-    .from('projects')
-    .select('id, name, hourly_rate')
-    .eq('client_id', opts.clientId);
+  // Flat reads: the route tests' database has no embedded joins.
+  const [
+    { data: projects, error: projectError },
+    { data: subClients, error: subClientError },
+  ] = await Promise.all([
+    db
+      .from('projects')
+      .select('id, name, hourly_rate, sub_client_id')
+      .eq('client_id', opts.clientId),
+    db
+      .from('sub_clients')
+      .select('id, name, hourly_rate')
+      .eq('client_id', opts.clientId),
+  ]);
 
   if (projectError) throw projectError;
+  if (subClientError) throw subClientError;
   if (!projects || projects.length === 0) return [];
 
   const byId = new Map(projects.map((p) => [p.id as string, p]));
+  const subClientOf = new Map((subClients ?? []).map((s) => [s.id, s]));
 
   const window = billingWindow(opts.periodStart, opts.periodEnd, opts.tz);
 
@@ -166,6 +179,7 @@ async function loadBillableEntries(
       );
   return billed.map((row) => {
     const project = byId.get(row.project_id as string);
+    const subClient = subClientOf.get(project?.sub_client_id);
     return {
       id: row.id as string,
       taskName: (row.task_name as string) ?? '',
@@ -176,6 +190,9 @@ async function loadBillableEntries(
       isBillable: row.is_billable as boolean,
       rateOverride: num(row.rate_override as string | null),
       projectRate: num(project?.hourly_rate),
+      subClientName: (subClient?.name as string) ?? null,
+      subClientRate: num(subClient?.hourly_rate),
+      clientName: opts.clientName,
       clientRate: opts.clientRate,
       userDefaultRate: opts.userDefaultRate,
     };
@@ -399,6 +416,7 @@ export async function computeInvoice(
       periodEnd: opts.periodEnd,
       tz,
       userDefaultRate: settings.defaultHourlyRate,
+      clientName: client.name,
       clientRate:
         client.hourly_rate == null ? null : Number(client.hourly_rate),
       draftId: opts.draftId,

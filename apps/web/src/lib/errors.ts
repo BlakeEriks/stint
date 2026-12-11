@@ -66,6 +66,10 @@ export function handle<T extends unknown[]>(
           { constraint: (err as { message?: string }).message },
         );
       }
+      // A parent in the URL that isn't the caller's, or isn't there.
+      if (dbCode(err as { message?: string }) === 'ENTRY_NOT_FOUND') {
+        return errorResponse('ENTRY_NOT_FOUND', 'Not found');
+      }
       /* Postgres refuses a malformed uuid with an error, not an empty
          result: an id typed into the URL is still a record that isn't
          there. */

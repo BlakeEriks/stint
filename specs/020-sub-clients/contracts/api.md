@@ -9,7 +9,7 @@ fields.
 | --- | --- | --- |
 | `POST /clients/:id/sub-clients` | `{ id, name, hourlyRate?, color? }` | `201` the `SubClient`. `404` when the client isn't the caller's |
 | `PATCH /sub-clients/:id` | any of `name`, `hourlyRate`, `color`, `archived` | `200` the `SubClient`. `clientId` is not accepted |
-| `DELETE /sub-clients/:id` | none | `200`; archives, as `DELETE /clients/:id` does |
+| `DELETE /sub-clients/:id` | none | `204`; archives, as `DELETE /clients/:id` does |
 
 A retried `POST` with the same `id` lands on the same row.
 

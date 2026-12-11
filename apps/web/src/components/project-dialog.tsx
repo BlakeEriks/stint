@@ -51,16 +51,20 @@ export function ProjectDialog({
   onOpenChange,
   existing,
   defaultClientId,
+  defaultSubClientId,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   existing?: Project;
   defaultClientId?: string | null;
+  /** One of `defaultClientId`'s sub-clients, for a project added under it. */
+  defaultSubClientId?: string | null;
   onSaved?: (project: Project) => void;
 }) {
   const [name, setName] = useState('');
   const [clientId, setClientId] = useState<string | null>(null);
+  const [subClientId, setSubClientId] = useState<string | null>(null);
   const [hourlyRate, setHourlyRate] = useState('');
   const [billable, setBillable] = useState(true);
   const [addingClient, setAddingClient] = useState(false);
@@ -72,6 +76,9 @@ export function ProjectDialog({
     if (!open) return;
     setName(existing?.name ?? '');
     setClientId(existing?.clientId ?? defaultClientId ?? null);
+    setSubClientId(
+      existing ? existing.subClientId : (defaultSubClientId ?? null),
+    );
     setHourlyRate(
       existing?.hourlyRate != null ? String(existing.hourlyRate) : '',
     );
@@ -80,7 +87,7 @@ export function ProjectDialog({
     // state the dialog can be left in.
     setAddingClient(false);
     check.reset();
-  }, [open, existing, defaultClientId, check.reset]);
+  }, [open, existing, defaultClientId, defaultSubClientId, check.reset]);
 
   const { data: clientData } = useQuery({
     queryKey: keys.clients(),
@@ -121,7 +128,7 @@ export function ProjectDialog({
       id: existing?.id ?? uuidv7(),
       name: name.trim(),
       clientId,
-      subClientId: existing?.subClientId ?? null,
+      subClientId,
       hourlyRate: parseRate(hourlyRate),
       isBillableDefault: billable,
       archivedAt: existing?.archivedAt ?? null,
@@ -148,6 +155,7 @@ export function ProjectDialog({
           <ClientForm
             onSaved={(client) => {
               setClientId(client.id);
+              setSubClientId(null);
               setAddingClient(false);
             }}
             onCancel={() => setAddingClient(false)}
@@ -191,7 +199,13 @@ export function ProjectDialog({
               id="project-client"
               clients={clients}
               value={clientId}
-              onChange={setClientId}
+              subClientId={subClientId}
+              /* The one field places the project: a sub-client is always
+                 one of the chosen client's, so the two never disagree. */
+              onChange={(client, subClient) => {
+                setClientId(client);
+                setSubClientId(subClient);
+              }}
               onAdd={() => setAddingClient(true)}
             />
           </div>
@@ -199,7 +213,7 @@ export function ProjectDialog({
           <Field
             label="Hourly rate"
             htmlFor="project-rate"
-            hint="Defaults to the client's rate."
+            hint={`Defaults to the ${subClientId ? 'sub-client' : 'client'}'s rate.`}
             error={check.error('project-rate')}
           >
             <RateInput

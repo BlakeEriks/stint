@@ -83,7 +83,10 @@ export type Res<T> = { [K in keyof T]-?: Exclude<T[K], undefined> };
 
 export type TimeEntry = Res<schema.TimeEntry>;
 export type Project = Res<schema.Project>;
-export type Client = Res<schema.Client>;
+export type SubClient = Res<schema.SubClient>;
+export type Client = Res<Omit<schema.Client, 'subClients'>> & {
+  subClients: SubClient[];
+};
 export type TaskNameSuggestion = Res<schema.TaskNameSuggestion>;
 
 /* Nested objects keep their own optionality, so `Res` is applied only at

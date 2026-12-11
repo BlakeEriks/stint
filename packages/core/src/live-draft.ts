@@ -131,6 +131,8 @@ interface DueInputs {
     projectName?: string | null;
     rateOverride?: number | null;
     projectRate?: number | null;
+    subClientName?: string | null;
+    subClientRate?: number | null;
   })[];
   /** The user's default hourly rate. */
   defaultRate?: number | null;

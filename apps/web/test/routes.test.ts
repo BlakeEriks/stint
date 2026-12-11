@@ -59,6 +59,7 @@ async function reset() {
   await pool.query('delete from time_entries');
   await pool.query('delete from invoices');
   await pool.query('delete from projects');
+  await pool.query('delete from sub_clients');
   await pool.query('delete from clients');
   await pool.query('delete from payment_profiles');
   await pool.query(
@@ -1280,6 +1281,196 @@ test("another user's client is invisible to these handlers", async () => {
     theirs,
   ]);
   assert.equal(rows[0].name, 'Theirs', 'and it was not modified');
+});
+
+// ── sub-clients ────────────────────────────────────────────────────
+const SUB = (n: number) => `55555555-0000-7000-8000-00000000000${n}`;
+
+/** A sub-client under `clientId`, as the route answers it. */
+async function addSubClient(clientId: string, body: object) {
+  const { POST } = await import(
+    '../src/app/api/v1/clients/[id]/sub-clients/route.ts'
+  );
+  return json(await POST(req('/clients/x/sub-clients', body), ctx(clientId)));
+}
+
+test('a sub-client is created, listed under its client by name, edited, archived and restored', async () => {
+  const clients = await import('../src/app/api/v1/clients/route.ts');
+  const client = await import('../src/app/api/v1/clients/[id]/route.ts');
+  const sub = await import('../src/app/api/v1/sub-clients/[id]/route.ts');
+  const { clientId } = await seedClientAndProject();
+  const other = await json(
+    await clients.POST(req('/clients', { name: 'Meridian' })),
+  );
+
+  const zenith = await addSubClient(clientId, { id: SUB(1), name: 'Zenith' });
+  assert.equal(zenith.status, 201);
+  assert.deepEqual(zenith.body, {
+    id: SUB(1),
+    clientId,
+    name: 'Zenith',
+    hourlyRate: null,
+    color: null,
+    archivedAt: null,
+  });
+  await addSubClient(clientId, {
+    id: SUB(2),
+    name: 'Acme',
+    hourlyRate: 0,
+    color: '#3b82f6',
+  });
+
+  // A retry lands on the row it made.
+  const retried = await addSubClient(clientId, { id: SUB(1), name: 'Zenith' });
+  assert.equal(retried.body.id, SUB(1));
+  const listed = async () =>
+    (
+      await json(await clients.GET(req('/clients?includeArchived=true')))
+    ).body.clients.map(
+      (c: { name: string; subClients: { name: string }[] }) => [
+        c.name,
+        c.subClients.map((s) => s.name),
+      ],
+    );
+  assert.deepEqual(await listed(), [
+    ['Meridian', []],
+    ['Northwind', ['Acme', 'Zenith']],
+  ]);
+  const one = await json(await client.GET(req('/clients/x'), ctx(clientId)));
+  assert.deepEqual(
+    one.body.subClients.map((s: { hourlyRate: number | null }) => s.hourlyRate),
+    [0, null],
+    'a rate of 0 is a rate',
+  );
+
+  // `clientId` isn't a field of the patch, so the sub-client stays put.
+  const edited = await json(
+    await sub.PATCH(
+      patchReq('/sub-clients/x', {
+        name: 'Apex',
+        hourlyRate: 165,
+        color: '#ef4444',
+        clientId: other.body.id,
+      }),
+      ctx(SUB(1)),
+    ),
+  );
+  assert.equal(edited.status, 200);
+  assert.deepEqual(
+    [edited.body.name, edited.body.hourlyRate, edited.body.color],
+    ['Apex', 165, '#ef4444'],
+  );
+  assert.equal(edited.body.clientId, clientId);
+
+  const archived = await sub.DELETE(
+    req('/sub-clients/x', undefined, 'DELETE'),
+    ctx(SUB(1)),
+  );
+  assert.equal(archived.status, 204);
+  const { rows } = await pool.query(
+    'select archived_at from sub_clients where id = $1',
+    [SUB(1)],
+  );
+  assert.ok(rows[0].archived_at, 'archived, and the row kept');
+  const restored = await json(
+    await sub.PATCH(
+      patchReq('/sub-clients/x', { archived: false }),
+      ctx(SUB(1)),
+    ),
+  );
+  assert.equal(restored.body.archivedAt, null);
+
+  for (const call of [
+    sub.PATCH(patchReq('/sub-clients/x', { name: 'x' }), ctx(SUB(9))),
+    sub.DELETE(req('/sub-clients/x', undefined, 'DELETE'), ctx(SUB(9))),
+  ])
+    assert.equal((await call).status, 404);
+});
+
+test("a sub-client can't be added under another user's client", async () => {
+  const theirs = '33333333-0000-4000-8000-0000000000c2';
+  await pool.query(
+    `insert into clients (id,user_id,name) values ($1,$2,'Theirs')`,
+    [theirs, OTHER],
+  );
+  const res = await addSubClient(theirs, { id: SUB(1), name: 'Mine' });
+  assert.equal(res.status, 404);
+  const { rows } = await pool.query('select id from sub_clients');
+  assert.deepEqual(rows, []);
+});
+
+test("a project sits under one of its own client's sub-clients, and leaves it with the client", async () => {
+  const clients = await import('../src/app/api/v1/clients/route.ts');
+  const projects = await import('../src/app/api/v1/projects/route.ts');
+  const project = await import('../src/app/api/v1/projects/[id]/route.ts');
+  const { clientId, projectId } = await seedClientAndProject();
+  const other = await json(
+    await clients.POST(req('/clients', { name: 'Meridian' })),
+  );
+  await addSubClient(clientId, { id: SUB(1), name: 'Acme' });
+  await addSubClient(other.body.id, { id: SUB(2), name: 'Theirs' });
+  const patch = async (body: object) =>
+    json(await project.PATCH(patchReq('/projects/x', body), ctx(projectId)));
+
+  const created = await json(
+    await projects.POST(
+      req('/projects', { clientId, subClientId: SUB(1), name: 'Storefront' }),
+    ),
+  );
+  assert.equal(created.status, 201);
+  assert.equal(created.body.subClientId, SUB(1));
+
+  const moved = await patch({ subClientId: SUB(1) });
+  assert.deepEqual(
+    [moved.status, moved.body.clientId, moved.body.subClientId],
+    [200, clientId, SUB(1)],
+  );
+
+  // Another client's sub-client, on a move and on a new project.
+  assert.equal((await patch({ subClientId: SUB(2) })).status, 422);
+  const refused = await projects.POST(
+    req('/projects', { clientId, subClientId: SUB(2), name: 'Stray' }),
+  );
+  assert.equal(refused.status, 422);
+
+  const back = await patch({ subClientId: null });
+  assert.equal(back.body.subClientId, null);
+  await patch({ subClientId: SUB(1) });
+
+  // A caller that knows no sub-clients sends only the client.
+  const left = await patch({ clientId: other.body.id });
+  assert.deepEqual(
+    [left.status, left.body.clientId, left.body.subClientId],
+    [200, other.body.id, null],
+  );
+  const both = await patch({ clientId, subClientId: SUB(1) });
+  assert.equal(both.body.subClientId, SUB(1));
+});
+
+test("an archived sub-client's projects leave the list, and come back with it", async () => {
+  const sub = await import('../src/app/api/v1/sub-clients/[id]/route.ts');
+  const { GET: list, POST: create } = await import(
+    '../src/app/api/v1/projects/route.ts'
+  );
+  const { clientId } = await seedClientAndProject();
+  await addSubClient(clientId, { id: SUB(1), name: 'Acme' });
+  await create(
+    req('/projects', { clientId, subClientId: SUB(1), name: 'Storefront' }),
+  );
+  const names = async (url: string) =>
+    (await json(await list(req(url)))).body.projects.map(
+      (p: { name: string }) => p.name,
+    );
+
+  await sub.DELETE(req('/sub-clients/x', undefined, 'DELETE'), ctx(SUB(1)));
+  assert.deepEqual(await names('/projects'), ['Lifecycle']);
+  assert.deepEqual(await names('/projects?includeArchived=true'), [
+    'Lifecycle',
+    'Storefront',
+  ]);
+
+  await sub.PATCH(patchReq('/sub-clients/x', { archived: false }), ctx(SUB(1)));
+  assert.deepEqual(await names('/projects'), ['Lifecycle', 'Storefront']);
 });
 
 // ── settings ───────────────────────────────────────────────────────
@@ -2611,6 +2802,54 @@ test('each week day splits its seconds by client', async () => {
   }
 });
 
+test("the week's split and the month's strip key work by its sub-client", async () => {
+  const { GET: stats } = await import('../src/app/api/v1/stats/route.ts');
+
+  const c = '33333333-0000-4000-8000-000000000031';
+  const direct = '33333333-0000-4000-8000-0000000000e3';
+  const under = '33333333-0000-4000-8000-0000000000e4';
+  await pool.query(
+    `insert into clients (id,user_id,name,hourly_rate) values ($1,$2,'Payer',100)`,
+    [c, USER],
+  );
+  await pool.query(
+    `insert into sub_clients (id,user_id,client_id,name) values ($1,$2,$3,'Acme')`,
+    [SUB(1), USER, c],
+  );
+  await pool.query(
+    `insert into projects (id,user_id,client_id,sub_client_id,name) values
+       ($1,$2,$3,null,'Direct'), ($4,$2,$3,$5,'Under')`,
+    [direct, USER, c, under, SUB(1)],
+  );
+  const midnight = new Date();
+  midnight.setUTCHours(0, 0, 0, 0);
+  const at = (s: number) =>
+    new Date(midnight.getTime() + s * 1000).toISOString();
+  // 36 seconds is 0.01 h, a dollar at $100.
+  await pool.query(
+    `insert into time_entries (id,user_id,project_id,task_name,started_at,ended_at) values
+       ($1,$2,$3,'direct',$4,$5), ($6,$2,$7,'under',$5,$8)`,
+    [S(43), USER, direct, at(1), at(37), S(44), under, at(109)],
+  );
+  const { body } = await json(await stats(req('/stats?tz=UTC')));
+
+  const today = midnight.toISOString().slice(0, 10);
+  const day = body.week.find((d: { date: string }) => d.date === today);
+  assert.deepEqual(day.byClient, { [c]: 36, [SUB(1)]: 72 });
+  assert.deepEqual(body.month.byClient, [
+    { clientId: SUB(1), clientName: 'Acme', amount: 2 },
+    { clientId: c, clientName: 'Payer', amount: 1 },
+  ]);
+  // Unbilled stays with the client who pays.
+  assert.deepEqual(
+    body.unbilled.byClient.map((r: { clientId: string; amount: number }) => [
+      r.clientId,
+      r.amount,
+    ]),
+    [[c, 3]],
+  );
+});
+
 // ── stale drafts ───────────────────────────────────────────────────
 // A draft has not been sent, so it is not money owed — it is a job half
 // finished. It earns an inbox row once its period is long over: the work is
@@ -3435,6 +3674,39 @@ test("import confirm writes a new client's rate and color, and never an excluded
             (select row(hourly_rate::float, color)::text from clients where name = 'Acme') acme`,
   );
   assert.deepEqual(rows[0], { admin: 0, acme: '(0,#DA8188)' });
+});
+
+test("a client's billed-elsewhere date covers work the import lands under its sub-client", async () => {
+  const { POST } = await import('../src/app/api/v1/imports/confirm/route.ts');
+  const c = '33333333-0000-4000-8000-000000000032';
+  const p = '33333333-0000-4000-8000-0000000000e5';
+  await pool.query(
+    `insert into clients (id,user_id,name) values ($1,$2,'Acme')`,
+    [c, USER],
+  );
+  await pool.query(
+    `insert into sub_clients (id,user_id,client_id,name) values ($1,$2,$3,'Sub')`,
+    [SUB(1), USER, c],
+  );
+  await pool.query(
+    `insert into projects (id,user_id,client_id,sub_client_id,name)
+     values ($1,$2,$3,$4,'Site')`,
+    [p, USER, c, SUB(1)],
+  );
+
+  const res = await json(
+    await POST(
+      await withFields('/imports/confirm', {
+        clients: JSON.stringify({ acme: { invoicedThrough: '2026-03-10' } }),
+      }),
+    ),
+  );
+  assert.equal(res.status, 200);
+  const { rows } = await pool.query(
+    `select project_id, invoiced_elsewhere from time_entries
+     where task_name = 'Design'`,
+  );
+  assert.deepEqual(rows, [{ project_id: p, invoiced_elsewhere: true }]);
 });
 
 test('/stats lists entries sharing a minute or more, and editing one clears it', async () => {
@@ -4386,6 +4658,21 @@ test('the entries export carries each finished entry with its resolved rate', as
     [S(3), OTHER],
   );
 
+  await pool.query(
+    `insert into sub_clients (id,user_id,client_id,name) values ($1,$2,$3,'Acme')`,
+    [SUB(1), USER, EXPORT_CLIENT],
+  );
+  await pool.query(
+    `insert into projects (id,user_id,client_id,sub_client_id,name)
+     values ($1,$2,$3,$4,'Storefront')`,
+    [S(5), USER, EXPORT_CLIENT, SUB(1)],
+  );
+  await pool.query(
+    `insert into time_entries (id,user_id,project_id,task_name,started_at,ended_at)
+     values ($1,$2,$3,'Build','2026-09-03T13:00:00Z','2026-09-03T14:00:00Z')`,
+    [S(4), USER, S(5)],
+  );
+
   const res = await GET(req('/exports/entries?tz=UTC'));
   assert.equal(res.status, 200);
   assert.match(
@@ -4393,10 +4680,15 @@ test('the entries export carries each finished entry with its resolved rate', as
     /filename="stint-entries-\d{4}-\d{2}-\d{2}\.csv"/,
   );
   const rows = await csvRows(res);
-  assert.equal(rows.length, 2, 'no running entry, nothing of theirs');
+  assert.equal(rows.length, 3, 'no running entry, nothing of theirs');
   assert.equal(
     rows[1],
-    '09/01/2026,1:00 PM,2:00 PM,1.00,Northwind,Pro bono,Pro bono work,Yes,0.00,project,0.00,USD,INV-0004',
+    '09/01/2026,1:00 PM,2:00 PM,1.00,Northwind,,Pro bono,Pro bono work,Yes,0.00,project,0.00,USD,INV-0004',
+    'empty with no sub-client',
+  );
+  assert.equal(
+    rows[2],
+    '09/03/2026,1:00 PM,2:00 PM,1.00,Northwind,Acme,Storefront,Build,Yes,150.00,client,150.00,USD,',
   );
 });
 
@@ -4412,7 +4704,7 @@ test('the entries export reads past the 1,000-row page', async () => {
   assert.equal(rows.length, 1201);
   assert.match(
     rows[1]!,
-    /,0\.02,,,Work,Yes,100\.00,default,2\.00,USD,$/,
+    /,0\.02,,,,Work,Yes,100\.00,default,2\.00,USD,$/,
     'one minute at the default',
   );
 });
@@ -4642,8 +4934,19 @@ test('every response the macOS app decodes matches its fixture', async (t) => {
 
   // No route the app calls sets these, and a field null in every fixture
   // is never type-checked, so they are written directly.
+  const subClient = await addSubClient(client.id, {
+    name: 'Acme',
+    hourlyRate: 165,
+    color: '#ef4444',
+  });
   const archived = await body(
-    await projects.POST(req('/projects', { clientId: client.id, name: 'Old' })),
+    await projects.POST(
+      req('/projects', {
+        clientId: client.id,
+        subClientId: subClient.body.id,
+        name: 'Old',
+      }),
+    ),
   );
   await pool.query('update projects set archived_at = $1 where id = $2', [
     HOUR_AGO,

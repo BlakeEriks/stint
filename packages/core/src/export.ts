@@ -65,6 +65,7 @@ export interface ExportEntry {
 export interface ExportProject {
   id: string;
   clientId: string | null;
+  subClientId?: string | null;
   name: string;
   hourlyRate: number | null;
 }
@@ -74,6 +75,7 @@ export interface ExportClient {
   name: string;
   hourlyRate: number | null;
   currency: string | null;
+  subClients?: { id: string; name: string; hourlyRate?: number | null }[];
 }
 
 export interface ExportInvoice {
@@ -102,6 +104,7 @@ const ENTRY_HEADER = [
   'End',
   'Hours',
   'Client',
+  'Sub-client',
   'Project',
   'Task',
   'Billable',
@@ -131,6 +134,9 @@ export function entriesCsv(
 ): string {
   const projects = new Map(data.projects.map((p) => [p.id, p]));
   const clients = new Map(data.clients.map((c) => [c.id, c]));
+  const subClients = new Map(
+    data.clients.flatMap((c) => (c.subClients ?? []).map((s) => [s.id, s])),
+  );
   const numbers = new Map(data.invoices.map((i) => [i.id, i.invoiceNumber]));
 
   const rows = data.entries
@@ -141,9 +147,13 @@ export function entriesCsv(
       const client = project?.clientId
         ? clients.get(project.clientId)
         : undefined;
+      const subClient = project?.subClientId
+        ? subClients.get(project.subClientId)
+        : undefined;
       const ctx = {
         entryRateOverride: e.rateOverride,
         projectRate: project?.hourlyRate,
+        subClientRate: subClient?.hourlyRate,
         clientRate: client?.hourlyRate,
         userDefaultRate: data.defaultRate,
       };
@@ -157,6 +167,7 @@ export function entriesCsv(
         usTime(e.endedAt, tz),
         hundredths(seconds) / 100,
         client?.name ?? null,
+        subClient?.name ?? null,
         project?.name ?? null,
         e.taskName,
         e.isBillable ? 'Yes' : 'No',

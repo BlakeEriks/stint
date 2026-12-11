@@ -12,6 +12,8 @@ import {
   SCHEDULED_CLIENT_COLUMNS,
   type ScheduledClientRow,
   type InvoiceRow as StoredInvoiceRow,
+  SUB_CLIENT_RATE_COLUMNS,
+  type SubClientRateRow,
   toClientOf,
   toHomeSettings,
   toInvoicePeriod,
@@ -191,6 +193,7 @@ async function loadStatsRows(
     weekEntries,
     issuedPeriods,
     activeClients,
+    subClients,
     anyEntry,
   ] = await Promise.all([
     /* `p_now` on every rollup: a running entry is measured at the same
@@ -200,8 +203,7 @@ async function loadStatsRows(
       p_now: now.toISOString(),
     }),
 
-    /* The month's money one day at a time. `month_revenue` answers the month
-       as a single number, which cannot be summed into a cumulative line. */
+    // The month's money one day at a time, to sum into a cumulative line.
     db.rpc('revenue_by_day', {
       p_user_id: userId,
       p_from: w.monthStart.toISOString(),
@@ -314,6 +316,9 @@ async function loadStatsRows(
     /* For clients ready to invoice: each one's schedule. */
     db.from('clients').select(SCHEDULED_CLIENT_COLUMNS).is('archived_at', null),
 
+    // And each sub-client's rate and name, which that work bills at and under.
+    db.from('sub_clients').select(SUB_CLIENT_RATE_COLUMNS),
+
     db.from('time_entries').select('id').limit(1),
   ]);
 
@@ -328,6 +333,7 @@ async function loadStatsRows(
     collected,
     issuedPeriods,
     activeClients,
+    subClients,
     anyEntry,
   ]) {
     if (r.error) throw r.error;
@@ -380,6 +386,7 @@ async function loadStatsRows(
     weekEntries,
     issuedPeriods: (issuedPeriods.data ?? []) as IssuedPeriodRow[],
     activeClients: (activeClients.data ?? []) as ScheduledClientRow[],
+    subClients: (subClients.data ?? []) as SubClientRateRow[],
     hasEntries: (anyEntry.data ?? []).length > 0,
     lastPaidAt: (lastPaid.data?.paid_at as string | undefined) ?? null,
   };
@@ -418,8 +425,9 @@ function buildAttention(
   const todayKey = localDateKey(now, tz);
   const billTz = billingZone(settings, tz);
   const projectOf = new Map(rows.projects.map((p) => [p.id, p]));
+  const subClientOf = new Map(rows.subClients.map((s) => [s.id, s]));
   const uninvoiced = rows.uninvoiced.map((r) =>
-    toUninvoicedEntry(r, projectOf),
+    toUninvoicedEntry(r, projectOf, subClientOf),
   );
   const issued = rows.issuedPeriods.map(toIssuedPeriod);
 
