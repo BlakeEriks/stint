@@ -149,7 +149,8 @@ invoice's `issue_date`; voiding an invoice releases its entries.
 
 **`month.byClient` is the month's money per client** — the strip beneath the
 climb, `{ clientId, clientName, amount }` ordered by amount descending, with
-`clientId` null for internal work. It is **money, where the week's bars are
+`clientId` null for internal work. A project under a sub-client counts
+under the sub-client: `clientId` and `clientName` are its own. It is **money, where the week's bars are
 seconds**: the month's subject is Earned, so its split divides what was
 earned. `amount` sums invoiced and unbilled, because the split is by client
 and not by billing state — a client's band must not shrink the day its
@@ -160,7 +161,8 @@ month, never `resolve_entry_rate` per client.
 **`week` is seven days, oldest first, from the user's own `weekStartsOn`** —
 always seven, so a day with no work is a zero column rather than an absent
 one. Each carries `seconds`, `amount` and `byClient`. `byClient` splits the
-day's billable seconds by client id, with `''` for work with no client; each
+day's billable seconds by client id, or the sub-client's for a project
+under one, with `''` for work with no client; each
 session counts whole on the day it started, and a running one to `now`, so
 the parts add up to `seconds` (within a second while a timer runs). `seconds`
 and `amount` **do not share a filter**: `seconds` counts all billable worked time including work whose rate

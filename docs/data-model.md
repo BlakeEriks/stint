@@ -469,7 +469,7 @@ The tests are the record of *whether* they hold; this list is the record of
 - A second concurrent timer is rejected; stop-then-start is not.
 - `duration_seconds` is generated, never written.
 - `ended_at <= started_at` is rejected.
-- Rate resolution walks all four levels, and `0` is a real rate.
+- Rate resolution walks all five levels, and `0` is a real rate.
 - Invoice numbers are sequential and gapless under concurrency, because
   `allocate_invoice_number()` holds a row lock.
 - A duplicate invoice number is rejected.
