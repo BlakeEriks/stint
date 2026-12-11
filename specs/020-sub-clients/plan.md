@@ -23,7 +23,7 @@ shown, a level in the rate chain, and a grouping on the invoice.
 **Primary Dependencies**: Next.js route handlers, Supabase, Zod, TanStack
 Query through `useOptimisticMutation`, Expo
 
-**Storage**: Supabase Postgres with RLS; three new migrations
+**Storage**: Supabase Postgres with RLS; four new migrations
 
 **Testing**: `node --test` against real Postgres (`routes`, `invoices`,
 `rates`, `rls`, `mocks-parity`), `packages/core/test`, Vitest for
@@ -97,6 +97,7 @@ specs/020-sub-clients/
 ```text
 supabase/migrations/
   <ts>_sub_clients.sql             # table, RLS, fence, projects.sub_client_id
+  <ts>_revenue_by_sub_client.sql   # the month's rows keyed by who the work is for
   <ts>_sub_client_rate.sql         # resolve_rate's level, its callers, two drops
   <ts>_group_by_sub_client.sql     # the grouping_mode check
 supabase/seed.sql                  # resolve_rate's new argument

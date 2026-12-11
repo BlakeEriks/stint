@@ -70,7 +70,8 @@ invoice to the client covers every sub-client's time. Assessment:
 
 **New sub-client**
 
-- A dialog titled "New sub-client", with the line "Northwind Trading pays.
+- A dialog titled "New sub-client", or "Edit sub-client" with Archive in
+  its footer, with the line "Northwind Trading pays.
   A sub-client is who the work is for." naming the client.
 - **Name**, then **Hourly rate** with the hint "Blank bills at Northwind
   Trading's $150.00.", then **Color**.
@@ -150,7 +151,8 @@ them.
    moves it under one of that client's sub-clients, **Then** the project and
    all its entries show the sub-client's color and name.
 7. **Given** a user with no sub-clients, **When** they use any screen,
-   **Then** nothing differs from today except the way to add one.
+   **Then** nothing differs from today except the way to add one, and
+   where a client's add buttons sit.
 8. **Given** a sub-client with work logged, **When** the home page's
    breakdowns and legends are shown, **Then** the sub-client appears as
    itself, in its own color.
@@ -296,7 +298,8 @@ bills at the rate nearest to it.
   column beside the client, empty for work with none, and MUST name a rate
   that came from a sub-client as the sub-client's.
 - **FR-017**: A user with no sub-clients MUST see no new state, column or
-  step except the way to add a sub-client.
+  step except the way to add a sub-client. A client's add buttons move to
+  the end of its section for every user.
 - **FR-018**: Every press that adds, edits, archives or moves MUST answer
   at once and take itself back with a reason if refused.
 
