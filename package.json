@@ -40,11 +40,11 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "husky": "^9.1.7",
     "jscpd": "^5.4.3",
-    "knip": "^6.51.1",
-    "lint-staged": "^17.6.3",
+    "knip": "^6.55.0",
+    "lint-staged": "^17.7.0",
     "pg": "^8.23.1",
     "supabase": "2.122.1",
     "typescript": "^6.0.3"
