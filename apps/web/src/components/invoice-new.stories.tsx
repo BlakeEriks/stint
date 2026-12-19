@@ -10,19 +10,10 @@ import { account, getDb } from '@/mocks/db';
 import type { Db } from '@/mocks/fixtures';
 import { ids } from '@/mocks/fixtures';
 import { handlers } from '@/mocks/handlers';
-import {
-  at,
-  desktop,
-  menuOpen,
-  phone,
-  screen,
-  skipping,
-  stalled,
-  stalledWhen,
-  tablet,
-  wide,
-  foldDock,
-} from '@/mocks/screen';
+import { menuOpen, skipping } from '@/mocks/a11y';
+import { stalled, stalledWhen } from '@/mocks/override';
+import { at, screen } from '@/mocks/screen';
+import { desktop, phone, tablet, wide, foldDock } from '@/mocks/viewports';
 import { NewInvoice } from './invoice-new';
 
 const meta = {
@@ -1077,9 +1068,8 @@ export const FormatLoading: Story = {
   ...desktop,
   parameters: {
     ...menuOpen,
-    ...stalled('invoices'),
     // The last invoice and the open drafts both read the list.
-    stalls: 2,
+    ...stalled('invoices', 'invoices'),
   },
   play: async ({ canvasElement }) => {
     const page = await chooseNorthwind(canvasElement);

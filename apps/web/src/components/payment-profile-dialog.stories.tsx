@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { seed } from '@/mocks/fixtures';
-import { desktop } from '@/mocks/screen';
+import { desktop } from '@/mocks/viewports';
 import { NOW } from '@/mocks/time.mts';
 import { PaymentProfileDialog } from './payment-profile-dialog';
 

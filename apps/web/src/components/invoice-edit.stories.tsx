@@ -3,7 +3,8 @@ import { getRouter } from '@storybook/nextjs-vite/navigation.mock';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account, getDb } from '@/mocks/db';
 import { id } from '@/mocks/fixtures';
-import { desktop, screen } from '@/mocks/screen';
+import { screen } from '@/mocks/screen';
+import { desktop } from '@/mocks/viewports';
 import { EditInvoice } from './invoice-new';
 
 /* Byrne Studio's draft, STINT-0015: August. */

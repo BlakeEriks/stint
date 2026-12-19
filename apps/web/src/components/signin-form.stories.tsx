@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
-import { desktop, light, phone } from '@/mocks/screen';
+import { desktop, light, phone } from '@/mocks/viewports';
 import { SignInForm } from './signin-form';
 
 /** Signed out: no frame, one field, a link by email. */

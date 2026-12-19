@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account } from '@/mocks/db';
-import { desktop, phone, screen } from '@/mocks/screen';
+import { screen } from '@/mocks/screen';
+import { desktop, phone } from '@/mocks/viewports';
 import { ImportPage } from './import-page';
 
 const meta = {

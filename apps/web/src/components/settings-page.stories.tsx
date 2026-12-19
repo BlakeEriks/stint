@@ -1,16 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { account, getDb } from '@/mocks/db';
-import {
-  desktop,
-  failing,
-  light,
-  phone,
-  screen,
-  stalled,
-  expectOpen,
-  expectTitlePinned,
-} from '@/mocks/screen';
+import { expectOpen, expectTitlePinned } from '@/mocks/expect';
+import { failing, stalled } from '@/mocks/override';
+import { screen } from '@/mocks/screen';
+import { desktop, light, phone } from '@/mocks/viewports';
 import { localDateKey } from '@stint/core';
 import { timeZone } from '@/lib/client/use-timer';
 import { shortDate } from './invoice-bits';

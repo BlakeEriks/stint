@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { account as scenario } from '@/mocks/db';
 import { id, ids, seed } from '@/mocks/fixtures';
-import { desktop, phone, stalled } from '@/mocks/screen';
+import { stalled } from '@/mocks/override';
+import { desktop, phone } from '@/mocks/viewports';
 import { NOW, ZONE } from '@/mocks/time.mts';
 import { EntryDialog } from './entry-dialog';
 

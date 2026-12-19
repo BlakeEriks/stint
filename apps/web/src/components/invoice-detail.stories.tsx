@@ -6,16 +6,10 @@ import { keys } from '@stint/client';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account } from '@/mocks/db';
 import { type Db, id } from '@/mocks/fixtures';
-import {
-  desktop,
-  failing,
-  light,
-  phone,
-  screen,
-  skipping,
-  stalled,
-  stalledWhen,
-} from '@/mocks/screen';
+import { skipping } from '@/mocks/a11y';
+import { failing, stalled, stalledWhen } from '@/mocks/override';
+import { screen } from '@/mocks/screen';
+import { desktop, light, phone } from '@/mocks/viewports';
 import { InvoiceDetail } from './invoice-detail';
 
 /* Each status offers its own actions: a draft is deleted or sent, an issued

@@ -2,19 +2,19 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { account } from '@/mocks/db';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import AppError from '@/app/(app)/error';
+import { menuOpen } from '@/mocks/a11y';
+import { expectOpen } from '@/mocks/expect';
+import { stalled } from '@/mocks/override';
+import { screen } from '@/mocks/screen';
 import {
   desktop,
   laptop,
   light,
-  menuOpen,
   phone,
-  screen,
-  stalled,
   tablet,
   wide,
   foldDock,
-  expectOpen,
-} from '@/mocks/screen';
+} from '@/mocks/viewports';
 import { AppShell } from './app-shell';
 import { Home } from './home';
 import { Page } from './page';
