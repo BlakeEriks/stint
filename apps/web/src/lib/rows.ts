@@ -81,10 +81,11 @@ export interface EntryRow {
   duration_seconds: number | null;
   duration_ok: boolean;
   invoiced_elsewhere: boolean;
+  calendar_event: string | null;
 }
 
 export const ENTRY_COLUMNS = columns<EntryRow>()(
-  'id, project_id, task_name, started_at, ended_at, is_billable, rate_override, invoice_id, duration_seconds, duration_ok, invoiced_elsewhere',
+  'id, project_id, task_name, started_at, ended_at, is_billable, rate_override, invoice_id, duration_seconds, duration_ok, invoiced_elsewhere, calendar_event',
 );
 
 export function toEntry(r: EntryRow) {
@@ -100,6 +101,7 @@ export function toEntry(r: EntryRow) {
     durationSeconds: r.duration_seconds,
     durationOk: r.duration_ok,
     invoicedElsewhere: r.invoiced_elsewhere,
+    calendarEvent: r.calendar_event,
   };
 }
 

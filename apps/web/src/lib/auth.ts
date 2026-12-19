@@ -11,6 +11,9 @@ const TEST_USER_ID = '11111111-1111-1111-1111-111111111111';
 
 export interface Session {
   userId: string;
+  /** The address she signs in with, from the token: how a calendar feed
+      tells which attendee is her. */
+  email: string | null;
   db: SupabaseClient;
 }
 
@@ -29,7 +32,7 @@ export async function requireSession(req: Request): Promise<Session> {
 
 async function resolve(req: Request): Promise<Session> {
   const injected = testDb();
-  if (injected) return { userId: TEST_USER_ID, db: injected };
+  if (injected) return { userId: TEST_USER_ID, email: 'me@test', db: injected };
 
   const token = bearerToken(req);
   if (token) {
@@ -45,11 +48,12 @@ async function resolve(req: Request): Promise<Session> {
         'A connected app’s token only reaches its MCP tools',
       );
     }
-    return { userId: claims.sub, db };
+    return { userId: claims.sub, email: claims.email, db };
   }
 
   const db = await cookieClient();
-  return { userId: (await verify(db, 'Not signed in')).sub, db };
+  const claims = await verify(db, 'Not signed in');
+  return { userId: claims.sub, email: claims.email, db };
 }
 
 /**
@@ -121,11 +125,15 @@ async function verify(
   db: SupabaseClient,
   message: string,
   token?: string,
-): Promise<{ sub: string; client_id?: string }> {
+): Promise<{ sub: string; email: string | null; client_id?: string }> {
   const { data, error } = await db.auth.getClaims(token);
   const claims = data?.claims;
   if (error || !claims?.sub) {
     throw new ApiError('UNAUTHORIZED', message);
   }
-  return { sub: claims.sub, client_id: claims.client_id as string | undefined };
+  return {
+    sub: claims.sub,
+    email: typeof claims.email === 'string' ? claims.email : null,
+    client_id: claims.client_id as string | undefined,
+  };
 }

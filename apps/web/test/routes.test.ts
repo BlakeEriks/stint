@@ -48,6 +48,7 @@ async function reset() {
   // A push the last test's write scheduled finishes before its rows go.
   await settled();
   await pool.query('delete from push_devices');
+  await pool.query('delete from calendar_feeds');
   await pool.query('delete from feedback');
   await pool.query('delete from subscriptions');
   await pool.query('update expenses set invoice_id = null');
@@ -82,6 +83,16 @@ async function reset() {
   delete process.env.FCM_SERVICE_ACCOUNT;
   fcmFake = fakeFcm();
   (globalThis as any).__TEST_FCM__ = fcmFake.fetch;
+  // Calendar feeds' hosts answer in memory: `answerFeed()` sets one.
+  feedHosts = new Map();
+  (globalThis as any).__TEST_RESOLVE__ = async (host: string) => {
+    const known = feedHosts.get(host);
+    if (!known)
+      throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
+    return known.addresses;
+  };
+  (globalThis as any).__TEST_FEED__ = async (url: URL) =>
+    feedHosts.get(url.hostname)!.answer(url);
   // And the browsers' broadcast; `configureBroadcast()` turns it on.
   delete process.env.SUPABASE_SECRET_KEY;
   broadcasts = [];
@@ -5171,4 +5182,200 @@ test('each MCP tool answers with its route, and a refusal is the tool’s error'
   });
   assert.equal(refused.isError, true);
   assert.match(refused.text, /^ENTRY_NOT_FOUND: /);
+});
+
+// ── calendar feed ──────────────────────────────────────────────────
+type FeedHost = { addresses: string[]; answer: (url: URL) => Response };
+let feedHosts: Map<string, FeedHost>;
+/** `host` resolves to `addresses` and answers each request with `answer`. */
+const answerFeed = (
+  host: string,
+  answer: FeedHost['answer'],
+  addresses = ['93.184.216.34'],
+) => feedHosts.set(host, { addresses, answer });
+
+const ICS = [
+  'BEGIN:VCALENDAR',
+  'BEGIN:VEVENT',
+  'UID:sync',
+  'SUMMARY:Acme weekly sync',
+  'DTSTART:20261124T150000Z',
+  'DTEND:20261124T154500Z',
+  'END:VEVENT',
+  'BEGIN:VEVENT',
+  'UID:declined',
+  'SUMMARY:Declined',
+  'DTSTART:20261125T150000Z',
+  'DURATION:PT1H',
+  'ATTENDEE;PARTSTAT=DECLINED:mailto:me@test',
+  'END:VEVENT',
+  'END:VCALENDAR',
+].join('\r\n');
+const calendar = () => new Response(ICS);
+
+test('a feed link is saved once it reads, and shown only by its host', async () => {
+  const { GET, PUT, DELETE } = await import(
+    '../src/app/api/v1/calendar-feed/route.ts'
+  );
+  assert.deepEqual((await json(await GET(req('/calendar-feed')))).body, {
+    feed: null,
+  });
+
+  answerFeed('calendar.google.com', calendar);
+  const link = 'webcal://calendar.google.com/calendar/ical/secret/basic.ics';
+  const saved = await json(await PUT(req('/calendar-feed', { url: link })));
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.feed.host, 'calendar.google.com');
+  assert.ok(saved.body.feed.savedAt);
+  const read = await json(await GET(req('/calendar-feed')));
+  assert.deepEqual(read.body, saved.body);
+  assert.doesNotMatch(JSON.stringify(read.body), /secret/, 'never the link');
+
+  // A new link replaces it; a refused one leaves it.
+  answerFeed('outlook.office365.com', calendar);
+  await PUT(
+    req('/calendar-feed', { url: 'https://outlook.office365.com/x.ics' }),
+  );
+  await PUT(req('/calendar-feed', { url: 'https://nowhere.test/x.ics' }));
+  const { rows } = await pool.query('select url from calendar_feeds');
+  assert.deepEqual(rows, [{ url: 'https://outlook.office365.com/x.ics' }]);
+
+  assert.deepEqual((await json(await DELETE(req('/calendar-feed')))).body, {
+    feed: null,
+  });
+  assert.equal((await pool.query('select 1 from calendar_feeds')).rowCount, 0);
+});
+
+test('a feed link that can’t be read is refused with why, and nothing saved', async () => {
+  const { PUT } = await import('../src/app/api/v1/calendar-feed/route.ts');
+  answerFeed('calendar.test', (url) =>
+    url.pathname === '/html'
+      ? new Response('<html>Sign in</html>')
+      : url.pathname === '/gone'
+        ? new Response('', { status: 404 })
+        : url.pathname === '/big'
+          ? new Response('x', { headers: { 'content-length': String(6e6) } })
+          : url.pathname === '/plain'
+            ? new Response(null, {
+                status: 302,
+                headers: { location: 'http://calendar.test/x.ics' },
+              })
+            : url.pathname === '/loop'
+              ? new Response(null, {
+                  status: 302,
+                  headers: { location: '/loop' },
+                })
+              : new Response(null, {
+                  status: 301,
+                  headers: { location: 'https://inside.test/x.ics' },
+                }),
+  );
+  answerFeed('inside.test', calendar, ['10.0.0.5']);
+  answerFeed('mapped.test', calendar, ['93.184.216.34', '::ffff:127.0.0.1']);
+
+  for (const [url, reason] of [
+    ['https://calendar.test/plain', 'it isn’t an https:// address'],
+    ['https://169.254.169.254/latest', 'it points at a private address'],
+    ['https://[::1]/x.ics', 'it points at a private address'],
+    ['https://inside.test/x.ics', 'it points at a private address'],
+    ['https://mapped.test/x.ics', 'it points at a private address'],
+    ['https://calendar.test/redirect', 'it points at a private address'],
+    ['https://calendar.test/loop', 'it redirects too many times'],
+    ['https://calendar.test/gone', 'calendar.test answered 404'],
+    ['https://calendar.test/big', 'it’s over 5 MB'],
+    ['https://calendar.test/html', 'it isn’t a calendar'],
+    ['https://nowhere.test/x.ics', 'nowhere.test couldn’t be reached'],
+  ]) {
+    const r = await json(await PUT(req('/calendar-feed', { url })));
+    assert.equal(r.status, 422, url);
+    assert.equal(r.body.code, 'FEED_UNREADABLE', url);
+    assert.equal(
+      r.body.message,
+      `Couldn’t read that link: ${reason}. Nothing was saved.`,
+      url,
+    );
+  }
+  assert.equal((await pool.query('select 1 from calendar_feeds')).rowCount, 0);
+
+  // A bug while reading the body isn't a host that can't be reached.
+  answerFeed(
+    'broken.test',
+    () =>
+      new Response(
+        new ReadableStream({
+          pull: (c) => c.error(new TypeError('a bug')),
+        }),
+      ),
+  );
+  const broken = await PUT(
+    req('/calendar-feed', { url: 'https://broken.test/x.ics' }),
+  );
+  assert.equal(broken.status, 500);
+});
+
+test('the feed’s events in a period, less those she declined, or why it failed', async () => {
+  const { PUT } = await import('../src/app/api/v1/calendar-feed/route.ts');
+  const { GET } = await import(
+    '../src/app/api/v1/calendar-feed/events/route.ts'
+  );
+  const week =
+    '/calendar-feed/events?from=2026-11-23T05:00:00Z&to=2026-11-30T05:00:00Z&tz=America/New_York';
+
+  assert.deepEqual((await json(await GET(req(week)))).body, {
+    status: 'none',
+    reason: null,
+    events: [],
+  });
+
+  let up = true;
+  answerFeed('cal.test', () =>
+    up ? calendar() : new Response('', { status: 403 }),
+  );
+  await PUT(req('/calendar-feed', { url: 'https://cal.test/me.ics' }));
+  assert.deepEqual((await json(await GET(req(week)))).body, {
+    status: 'ok',
+    reason: null,
+    events: [
+      {
+        key: 'sync',
+        title: 'Acme weekly sync',
+        startedAt: '2026-11-24T15:00:00.000Z',
+        endedAt: '2026-11-24T15:45:00.000Z',
+      },
+    ],
+  });
+
+  up = false;
+  assert.deepEqual((await json(await GET(req(week)))).body, {
+    status: 'failed',
+    reason: 'cal.test answered 403',
+    events: [],
+  });
+});
+
+test('an entry remembers the calendar event it was made from', async () => {
+  const { POST } = await import('../src/app/api/v1/entries/route.ts');
+  const made = await json(
+    await POST(
+      req('/entries', {
+        id: '018f0000-0000-7000-8000-0000000ca101',
+        taskName: 'Acme weekly sync',
+        startedAt: '2026-11-24T15:00:00Z',
+        endedAt: '2026-11-24T15:45:00Z',
+        calendarEvent: 'sync',
+      }),
+    ),
+  );
+  assert.equal(made.status, 201);
+  assert.equal(made.body.calendarEvent, 'sync');
+  const typed = await json(
+    await POST(
+      req('/entries', {
+        id: '018f0000-0000-7000-8000-0000000ca102',
+        startedAt: '2026-11-24T16:00:00Z',
+        endedAt: '2026-11-24T17:00:00Z',
+      }),
+    ),
+  );
+  assert.equal(typed.body.calendarEvent, null);
 });

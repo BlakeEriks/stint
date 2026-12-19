@@ -70,6 +70,7 @@ export const POST = handle(async (req: Request) => {
       is_billable:
         body.isBillable ?? (await projectBillableDefault(db, body.projectId)),
       rate_override: body.rateOverride ?? null,
+      calendar_event: body.calendarEvent ?? null,
     })
     .select(ENTRY_COLUMNS)
     .single();

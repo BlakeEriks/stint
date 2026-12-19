@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { http } from 'msw';
 import { addDays, localDateKey, localDateTimeToInstant } from '@stint/core';
 import { account } from '@/mocks/db';
+import type { Db } from '@/mocks/fixtures';
 import { handlers } from '@/mocks/handlers';
 import { envelopes, ok } from '@/mocks/respond';
 import { ZONE } from '@/mocks/time.mts';
@@ -642,5 +643,148 @@ export const HoverSlotZoomedOut: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await expect(page.getByLabelText('Start')).toHaveValue('02:00');
     await expect(page.getByLabelText('End')).toHaveValue('03:00');
+  },
+};
+
+/* ── calendar feed ──────────────────────────────────────────── */
+
+/** A saved feed whose `events` are in this week, today at the given hours. */
+const withFeed =
+  (...events: [key: string, title: string, from: string, to: string][]) =>
+  (db: Db) => {
+    const today = localDateKey(db.now, ZONE);
+    const at = (time: string) =>
+      localDateTimeToInstant(today, time, ZONE).toISOString();
+    db.calendarFeed = {
+      host: 'calendar.google.com',
+      savedAt: db.now.toISOString(),
+      failure: null,
+      events: events.map(([key, title, from, to]) => ({
+        key,
+        title,
+        startedAt: at(from),
+        endedAt: at(to),
+      })),
+    };
+  };
+
+/** The first seeded entry on today, whose hours an event can overlap. */
+const todaysEntry = (db: Db) => {
+  const today = localDateKey(db.now, ZONE);
+  return db.entries.find(
+    (e) => localDateKey(new Date(e.startedAt), ZONE) === today && e.endedAt,
+  )!;
+};
+
+/** A meeting from the feed: dashed beside the entries, named in the
+    legend. */
+export const FeedProposal: Story = {
+  ...desktop,
+  parameters: account(withFeed(['sync', 'Acme weekly sync', '02:00', '02:45'])),
+  play: async ({ canvasElement }) => {
+    const page = await calendar(canvasElement);
+    const block = await page.findByRole('button', {
+      name: /Log from your calendar: Acme weekly sync 2:00 AM–2:45 AM/,
+    });
+    await expect(getComputedStyle(block).borderTopStyle).toBe('dashed');
+    await expect(page.getByText('From your calendar')).toBeVisible();
+  },
+};
+
+/** Pressed, it opens Add entry filled from the meeting, with no project;
+    saved, the meeting gives way to the entry, marked ◷. */
+export const FeedProposalLogged: Story = {
+  ...desktop,
+  parameters: account(withFeed(['sync', 'Acme weekly sync', '02:00', '02:45'])),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await page.findByRole('button', { name: /Acme weekly sync/ }),
+    );
+    await expectOpen(canvasElement, 'dialog', 'Add entry');
+    await expect(
+      page.getByText('From your calendar. Pick the project it’s billed to.'),
+    ).toBeVisible();
+    await expect(page.getByLabelText('Task')).toHaveValue('Acme weekly sync');
+    await expect(page.getByLabelText('Start')).toHaveValue('02:00');
+    await expect(page.getByLabelText('End')).toHaveValue('02:45');
+    await userEvent.click(page.getByRole('button', { name: 'Add entry' }));
+    const [entry] = await page.findAllByRole('button', {
+      name: /^Edit Acme weekly sync from your calendar/,
+    });
+    await expect(entry).toBeVisible();
+    await expect(
+      page.queryByRole('button', { name: /Log from your calendar/ }),
+    ).toBeNull();
+  },
+};
+
+/** A meeting over an entry's hours takes its own lane, and says so. */
+export const FeedOverlapping: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    withFeed()(db);
+    const e = todaysEntry(db);
+    db.calendarFeed!.events = [
+      {
+        key: 'call',
+        title: 'Client call',
+        startedAt: e.startedAt,
+        endedAt: e.endedAt!,
+      },
+    ];
+  }),
+  play: async ({ canvasElement }) => {
+    const page = await calendar(canvasElement);
+    const block = await page.findByRole('button', {
+      name: /Client call .*, overlaps an entry/,
+    });
+    await expect(within(block).getByText('Overlaps an entry')).toBeVisible();
+    await expect(block.style.width).toBe('50%');
+  },
+};
+
+/** A feed that can't be read says so under the grid, and every entry is
+    drawn. */
+export const FeedFailed: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    withFeed()(db);
+    db.calendarFeed!.failure = 'calendar.google.com answered 404';
+  }),
+  play: async ({ canvasElement }) => {
+    const page = await calendar(canvasElement);
+    await expect(
+      await page.findByText(
+        /Couldn’t read your calendar feed: calendar.google.com answered 404. Entries are unaffected./,
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Check the link in Settings' }),
+    ).toHaveAttribute('href', '/settings');
+    await expect(
+      (await page.findAllByRole('button', { name: /^Edit / })).length,
+    ).toBeGreaterThan(0);
+  },
+};
+
+/** A saved feed's events that don't load say so, rather than reading as a
+    week with no meetings; the link isn't blamed. */
+export const FeedRequestFailed: Story = {
+  ...desktop,
+  parameters: {
+    ...account(withFeed(['sync', 'Acme weekly sync', '02:00', '02:45'])),
+    ...failing('feedEvents'),
+  },
+  play: async ({ canvasElement }) => {
+    const page = await calendar(canvasElement);
+    await expect(
+      await page.findByText(
+        'Couldn’t load your calendar’s meetings. Entries are unaffected.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.queryByRole('link', { name: 'Check the link in Settings' }),
+    ).toBeNull();
   },
 };

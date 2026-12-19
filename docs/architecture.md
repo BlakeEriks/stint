@@ -111,7 +111,8 @@ Vercel (Next.js + route handlers) and Supabase (Postgres, Auth, Storage).
 packages/schema         Zod schemas — the API contract
 packages/core           duration, rates, timer, uuid, calendar, grid
                         (drag-to-edit geometry), invoice (line items),
-                        payment (details), billing (paid or free)
+                        payment (details), billing (paid or free),
+                        ics (calendar feeds, at `@stint/core/ics`: server only)
 packages/design-tokens  tokens.json -> CSS + TS + Swift (generated into dist/)
 apps/web                Next.js — API routes and the web UI
 supabase/migrations     Schema, triggers, RLS

@@ -68,6 +68,7 @@ after(async () => {
 });
 
 beforeEach(async () => {
+  await admin.query('delete from calendar_feeds');
   await admin.query('delete from push_devices');
   await admin.query('delete from feedback');
   await admin.query('delete from subscriptions');
@@ -169,6 +170,15 @@ async function seedSubscriptions() {
   );
 }
 
+/** One calendar feed each: a link that reads the calendar it names. */
+async function seedCalendarFeeds() {
+  await admin.query(
+    `insert into calendar_feeds (user_id,url) values
+       ($1,'https://cal.test/alice.ics'), ($2,'https://cal.test/bob.ics')`,
+    [ALICE, BOB],
+  );
+}
+
 /** One phone each. */
 async function seedPushDevices() {
   await admin.query(
@@ -202,6 +212,7 @@ test('every user-scoped table shows the caller only their own rows', async () =>
   await seedFeedback();
   await seedSubscriptions();
   await seedPushDevices();
+  await seedCalendarFeeds();
 
   /* Deliberately no `where user_id = ...`: this is the query a route would
      issue if its scoping were dropped. RLS alone must contain it. */
@@ -216,6 +227,7 @@ test('every user-scoped table shows the caller only their own rows', async () =>
     'feedback',
     'subscriptions',
     'push_devices',
+    'calendar_feeds',
     // No user_id at all: its policy joins through the invoice.
     'invoice_line_items',
   ]) {
@@ -243,6 +255,7 @@ test('a row cannot be written on another user’s behalf', async () => {
     `insert into feedback (id,user_id,message,screen,client,app_version)
      values ('${ALICE_FEEDBACK}',$1,'Forged','/','web','0.1.0')`,
     `insert into push_devices (user_id,token,platform) values ($1,'forged','android')`,
+    `insert into calendar_feeds (user_id,url) values ($1,'https://cal.test/forged.ics')`,
   ])
     await assert.rejects(
       () => asUser(ALICE, sql, [BOB]),
@@ -843,6 +856,10 @@ test('a connected app writes only what its tools do', async () => {
       /row-level security/,
     ],
     [`select allocate_invoice_number('${ALICE}')`, /No settings row/],
+    [
+      `insert into calendar_feeds (user_id,url) values ('${ALICE}','https://cal.test/app.ics')`,
+      /row-level security/,
+    ],
   ] as const) {
     await assert.rejects(() => asApp(sql), refusal, sql);
   }
@@ -853,4 +870,8 @@ test('a connected app writes only what its tools do', async () => {
     [ALICE],
   );
   assert.equal(rows[0].n, 2, 'nothing deleted');
+
+  // The feed link reads her calendar, so an app never sees it.
+  await seedCalendarFeeds();
+  assert.equal((await asApp('select url from calendar_feeds')).length, 0);
 });
