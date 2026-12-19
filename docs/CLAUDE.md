@@ -41,7 +41,7 @@ constrains code anywhere in the repo.
 
 What survives is three things per section: **what it is**, **where it goes**,
 and **the one thing none of those four can say** — usually a meaning. Green
-marks the live thing. Color belongs to the client.
+marks the live thing. Color belongs to the client, or its sub-client.
 
 Measurements go in **tables**, not sentences.
 
