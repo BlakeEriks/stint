@@ -245,6 +245,24 @@ export const BillingZone: Story = {
   },
 };
 
+/** Reminder emails are on for every account; unchecking the box saves on
+    its own, and the daily job then sends none. */
+export const ReminderEmails: Story = {
+  ...desktop,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const box = await page.findByRole('checkbox', {
+      name: 'Email me when an invoice is due or overdue',
+    });
+    await expect(box).toBeChecked();
+    await userEvent.click(box);
+    await expect(
+      await page.findByLabelText('Saved', {}, { timeout: 3000 }),
+    ).toBeVisible();
+    await expect(getDb().settings.invoiceReminders).toBe(false);
+  },
+};
+
 /** An account from before billing zones, with no invoice to take one
     from: the field says none is set. */
 export const BillingZoneUnset: Story = {

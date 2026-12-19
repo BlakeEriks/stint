@@ -1,37 +1,23 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { selectAll } from '@/lib/select-all';
 import { loadBilledSpans } from '@/lib/billed-spans';
+import { buildDue, loadDueRows } from '@/lib/inbox-due';
 import { deriveDraft, draftRefusals } from '@/lib/drafts';
 import {
-  HOME_SETTINGS_COLUMNS,
-  INVOICE_COLUMNS,
-  ISSUED_PERIOD_COLUMNS,
-  type IssuedPeriodRow,
-  PROJECT_NAME_COLUMNS,
-  type ProjectNameRow,
-  SCHEDULED_CLIENT_COLUMNS,
-  type ScheduledClientRow,
   type InvoiceRow as StoredInvoiceRow,
   toClientOf,
-  toHomeSettings,
-  toInvoicePeriod,
   toIssuedPeriod,
-  toScheduledClient,
   toUninvoicedEntry,
   toWeekEntry,
-  UNINVOICED_ENTRY_COLUMNS,
-  type UninvoicedEntryRow,
   WEEK_ENTRY_COLUMNS,
   type WeekEntryRow,
 } from '@/lib/rows';
 import {
   addDays,
-  billingZone,
   buildAwaitingPayment,
   buildCollected,
   buildEarnedPace,
   buildOpenInvoiceCount,
-  buildOverdueInvoices,
   buildOverlaps,
   buildStaleDrafts,
   buildMonthByClient,
@@ -50,7 +36,6 @@ import {
   type InvoiceRow,
   localDateKey,
   localMonthKeys,
-  OVERDUE_GRACE_DAYS,
   projectNamesFrom,
   revenueByDay,
   STALE_DRAFT_DAYS,
@@ -59,10 +44,8 @@ import {
   startOfLocalMonthsBack,
   startOfLocalWeek,
   startOfNextLocalMonth,
-  type UnbilledRow,
   type UnprojectedRow,
   lateEntries,
-  unbilledDue,
 } from '@stint/core';
 
 /**
@@ -177,29 +160,20 @@ async function loadStatsRows(
   w: ReturnType<typeof windows>,
 ) {
   const [
-    unbilled,
+    due,
     revenueDays,
     monthClients,
     weekDays,
-    settings,
-    invoices,
     unprojected,
     durationCandidates,
-    overlapCandidates,
-    projects,
     collected,
     weekEntries,
-    issuedPeriods,
-    activeClients,
     anyEntry,
   ] = await Promise.all([
+    loadDueRows(db, userId, now),
+
     /* `p_now` on every rollup: a running entry is measured at the same
        instant the windows are cut at. */
-    db.rpc('unbilled_by_client', {
-      p_user_id: userId,
-      p_now: now.toISOString(),
-    }),
-
     /* The month's money one day at a time. `month_revenue` answers the month
        as a single number, which cannot be summed into a cumulative line. */
     db.rpc('revenue_by_day', {
@@ -233,10 +207,6 @@ async function loadStatsRows(
       p_now: now.toISOString(),
     }),
 
-    db.from('user_settings').select(HOME_SETTINGS_COLUMNS).maybeSingle(),
-
-    db.from('invoices').select(INVOICE_COLUMNS).in('status', ['sent', 'draft']),
-
     /* Unbilled work with no project cannot resolve a rate beyond the user
        default. Oldest first: the inbox opens the oldest, which is the closest
        to being invoiced without a rate. */
@@ -268,24 +238,6 @@ async function loadStatsRows(
         .order('started_at', { ascending: true }),
     ),
 
-    /* Candidates for the overlap row: the same uninvoiced, stopped set,
-       whatever its length. */
-    selectAll<UninvoicedEntryRow>(() =>
-      db
-        .from('time_entries')
-        .select(UNINVOICED_ENTRY_COLUMNS)
-        .is('invoice_id', null)
-        .eq('invoiced_elsewhere', false)
-        .not('ended_at', 'is', null),
-    ),
-
-    /* Project and client names for whichever of those rows survives the
-       threshold test. Fetched flat rather than as an embedded join: the
-       route tests run the real handler against real Postgres through a
-       supabase-shaped shim, which passes `select()` straight into SQL and
-       has no PostgREST embedding to expand. */
-    db.from('projects').select(PROJECT_NAME_COLUMNS),
-
     db.rpc('collected_by_month', {
       p_user_id: userId,
       p_from: w.collectedStart.toISOString(),
@@ -304,36 +256,14 @@ async function loadStatsRows(
         .lt('started_at', w.weekEnd.toISOString()),
     ),
 
-    /* The periods already sent, for work dated inside one that no invoice
-       holds. */
-    db
-      .from('invoices')
-      .select(ISSUED_PERIOD_COLUMNS)
-      .in('status', ['sent', 'paid']),
-
-    /* For clients ready to invoice: each one's schedule. */
-    db.from('clients').select(SCHEDULED_CLIENT_COLUMNS).is('archived_at', null),
-
     db.from('time_entries').select('id').limit(1),
   ]);
 
-  for (const r of [
-    unbilled,
-    revenueDays,
-    monthClients,
-    weekDays,
-    settings,
-    invoices,
-    projects,
-    collected,
-    issuedPeriods,
-    activeClients,
-    anyEntry,
-  ]) {
+  for (const r of [revenueDays, monthClients, weekDays, collected, anyEntry]) {
     if (r.error) throw r.error;
   }
 
-  const home = toHomeSettings(settings.data);
+  const home = due.settings;
 
   /* The most recent payment, for "last paid Nd ago". Its own query rather
      than the newest row of the rollup: that one is bucketed by month and
@@ -353,21 +283,18 @@ async function loadStatsRows(
     .maybeSingle();
   if (lastPaid.error) throw lastPaid.error;
 
-  const unbilledSpans = overlapCandidates.map((r) => ({
+  const unbilledSpans = due.uninvoiced.map((r) => ({
     ...r,
     invoice_number: null,
   }));
 
   return {
-    settings: home,
-    unbilled: (unbilled.data ?? []) as UnbilledRow[],
+    ...due,
     revenueDays: (revenueDays.data ?? []) as DayRow[],
     monthClients: (monthClients.data ?? []) as ClientRevenueRow[],
     weekDays: (weekDays.data ?? []) as DayRow[],
-    invoices: (invoices.data ?? []) as StoredInvoiceRow[],
     unprojected,
     durationCandidates,
-    uninvoiced: overlapCandidates,
     overlapSpans: [
       ...unbilledSpans,
       ...(await loadBilledSpans(
@@ -375,11 +302,8 @@ async function loadStatsRows(
         unbilledSpans.filter((r) => r.is_billable),
       )),
     ],
-    projects: (projects.data ?? []) as ProjectNameRow[],
     collected: (collected.data ?? []) as CollectedRow[],
     weekEntries,
-    issuedPeriods: (issuedPeriods.data ?? []) as IssuedPeriodRow[],
-    activeClients: (activeClients.data ?? []) as ScheduledClientRow[],
     hasEntries: (anyEntry.data ?? []).length > 0,
     lastPaidAt: (lastPaid.data?.paid_at as string | undefined) ?? null,
   };
@@ -415,8 +339,6 @@ function buildAttention(
   const { settings } = rows;
   const { currency } = settings;
   const clientNames = clientNamesFrom(rows.unbilled);
-  const todayKey = localDateKey(now, tz);
-  const billTz = billingZone(settings, tz);
   const projectOf = new Map(rows.projects.map((p) => [p.id, p]));
   const uninvoiced = rows.uninvoiced.map((r) =>
     toUninvoicedEntry(r, projectOf),
@@ -426,37 +348,18 @@ function buildAttention(
   return {
     noDefaultRate: settings.defaultHourlyRate == null,
     paymentTermsToCheck: settings.legacyPaymentTerms,
-    overdueInvoices: buildOverdueInvoices(
-      invoiceRows,
-      clientNames,
-      currency,
-      todayKey,
-      // The cutoff, not today: an invoice is listed once it is this far
-      // past due.
-      localDateKey(startOfLocalDayOffset(now, tz, OVERDUE_GRACE_DAYS), tz),
-    ),
+    ...buildDue(rows, invoiceRows, tz, now),
     staleDrafts: buildStaleDrafts(
       invoiceRows,
       clientNames,
       currency,
-      todayKey,
+      localDateKey(now, tz),
       localDateKey(startOfLocalDayOffset(now, tz, STALE_DRAFT_DAYS), tz),
     ),
     lateEntries: lateEntries(uninvoiced, issued, tz).map((e) => ({
       ...e,
       clientName: clientNames.get(e.clientId) ?? null,
     })),
-    unbilledDue: unbilledDue(
-      {
-        clients: rows.activeClients.map((c) => toScheduledClient(c, currency)),
-        entries: uninvoiced,
-        invoices: [...rows.invoices.map(toInvoicePeriod), ...issued],
-        defaultRate: settings.defaultHourlyRate,
-      },
-      // Read as its invoice will be, so no entry is both due and late.
-      localDateKey(now, billTz),
-      billTz,
-    ),
     unprojected: buildUnprojected(rows.unprojected),
     strangeDurations: buildStrangeDurations(
       rows.durationCandidates,

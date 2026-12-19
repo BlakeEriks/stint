@@ -216,10 +216,11 @@ export interface SettingsRow {
   invoice_template: InvoiceTemplate;
   next_invoice_number: number;
   welcomed_at: string | null;
+  invoice_reminders: boolean;
 }
 
 export const SETTINGS_COLUMNS = columns<SettingsRow>()(
-  'default_hourly_rate, currency, week_starts_on, time_format, min_entry_seconds, max_entry_hours, business_name, business_address, business_email, logo_url, payment_terms_days, billing_time_zone, invoice_number_prefix, invoice_template, next_invoice_number, welcomed_at',
+  'default_hourly_rate, currency, week_starts_on, time_format, min_entry_seconds, max_entry_hours, business_name, business_address, business_email, logo_url, payment_terms_days, billing_time_zone, invoice_number_prefix, invoice_template, next_invoice_number, welcomed_at, invoice_reminders',
 );
 
 export function toSettings(r: SettingsRow) {
@@ -240,6 +241,7 @@ export function toSettings(r: SettingsRow) {
     invoiceTemplate: r.invoice_template,
     nextInvoiceNumber: r.next_invoice_number,
     welcomedAt: r.welcomed_at,
+    invoiceReminders: r.invoice_reminders,
   };
 }
 
@@ -525,6 +527,7 @@ export const SETTINGS_FIELDS = {
   invoiceTemplate: 'invoice_template',
   nextInvoiceNumber: 'next_invoice_number',
   welcomedAt: 'welcomed_at',
+  invoiceReminders: 'invoice_reminders',
 } as const;
 
 export const PAYMENT_PROFILE_FIELDS = {

@@ -142,6 +142,7 @@ export const settings = (): Settings => ({
   invoiceTemplate: 'standard',
   nextInvoiceNumber: 16,
   welcomedAt: '2026-09-01T16:00:00.000Z',
+  invoiceReminders: true,
 });
 
 const client = (c: Partial<Client> & Pick<Client, 'id' | 'name'>): Client => ({

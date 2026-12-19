@@ -8,6 +8,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { keys } from '@stint/client';
+import { periodName } from '@stint/core';
 import {
   useInvoiceActions,
   type UseInvoiceActions,
@@ -24,7 +25,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AskFirst } from './confirm-dialog';
-import { daysLate, monthDay, periodName, shortDate } from './invoice-bits';
+import { daysLate, monthDay, shortDate } from './invoice-bits';
 import { Pip } from './home-shell';
 import { InvoicePreviewCard } from './invoice-preview-card';
 import { MarkPaidDialog } from './mark-paid-dialog';

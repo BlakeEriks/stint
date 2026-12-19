@@ -4045,6 +4045,177 @@ test('/stats reads clients ready to invoice in the billing zone', async () => {
   ]);
 });
 
+// ── reminder emails ────────────────────────────────────────────────
+/* The day after September ends: the month is ready to invoice, and an
+   invoice due Sep 23 turns overdue past the inbox's 7-day grace. Which
+   items count, and their words, are core's table (`reminders.test.ts`);
+   this holds the reads, the secret and the once-only claim. */
+const REMINDER_DAY = '2026-10-01T15:00:00Z';
+
+/** The reminder job's answer to a run, and the `kind:ref` and subject of
+ *  each email the mail service took. `answer` is its reply to each send.
+ *  It reads as `service_role`, as `serviceClient()` does in production,
+ *  so a missing grant fails here. */
+async function runReminders(
+  auth = 'Bearer cron-test',
+  answer = (_n: number) => new Response('{}'),
+) {
+  const { GET } = await import('../src/app/api/v1/cron/reminders/route.ts');
+  const mailed: string[] = [];
+  const subjects: string[] = [];
+  let n = 0;
+  (globalThis as any).__TEST_MAIL__ = async (_: string, init: RequestInit) => {
+    const res = answer(n++);
+    const key =
+      (init.headers as Record<string, string>)['idempotency-key'] ?? '';
+    if (res.ok) {
+      mailed.push(key.slice(USER.length + 1));
+      subjects.push(JSON.parse(String(init.body)).subject);
+    }
+    return res;
+  };
+  const asServer = new pg.Pool({
+    connectionString: process.env.DATABASE_URL,
+    options: '-c role=service_role',
+  });
+  (globalThis as any).__TEST_DB__ = makeDb(asServer, null);
+  const res = await json(
+    await GET(
+      new Request('http://t/api/v1/cron/reminders', {
+        headers: { authorization: auth, 'x-stint-now': REMINDER_DAY },
+      }),
+    ),
+  ).finally(() => asServer.end());
+  return { ...res, mailed, subjects };
+}
+
+async function seedReminders() {
+  process.env.CRON_SECRET = 'cron-test';
+  process.env.RESEND_API_KEY = 're_test';
+  await pool.query('delete from private.reminders_sent');
+  await pool.query(`update clients set billing_period = 'monthly'`);
+  await seedEntry({ id: E(1), hours: 2 });
+  // The late invoice's client has no unbilled time to take a name from.
+  await pool.query(
+    `insert into clients (id,user_id,name) values ($1,$2,'Fabrikam')`,
+    [LATE_CLIENT, USER],
+  );
+  await pool.query(
+    `insert into invoices
+       (id,user_id,client_id,client_name,invoice_number,sequence_no,status,
+        issue_date,due_date,period_start,period_end,subtotal,tax_rate,
+        tax_amount,total,currency,grouping_mode)
+     values ($3,$1,$2,'Fabrikam',
+       'INV-0042',42,'sent','2026-08-24','2026-09-23','2026-08-01',
+       '2026-08-31',1200,0,0,1200,'USD','entry')`,
+    [USER, LATE_CLIENT, OVERDUE_INVOICE],
+  );
+  // Another account, reminders off, with its own late invoice: only a read
+  // that forgets its account would mail it.
+  await pool.query(
+    `insert into auth.users (id,email) values ($1,'other@test') on conflict do nothing`,
+    [OTHER_USER],
+  );
+  await pool.query(
+    'update user_settings set invoice_reminders = false where user_id = $1',
+    [OTHER_USER],
+  );
+  await pool.query(
+    `insert into clients (id,user_id,name) values ($1,$2,'Contoso')`,
+    [OTHERS_CLIENT, OTHER_USER],
+  );
+  await pool.query(
+    `insert into invoices
+       (id,user_id,client_id,client_name,invoice_number,sequence_no,status,
+        issue_date,due_date,period_start,period_end,subtotal,tax_rate,
+        tax_amount,total,currency,grouping_mode)
+     values ('ff000000-0000-4000-8000-0000000000f9',$1,$2,'Contoso',
+       'INV-0007',7,'sent','2026-08-24','2026-09-23','2026-08-01',
+       '2026-08-31',500,0,0,500,'USD','entry')`,
+    [OTHER_USER, OTHERS_CLIENT],
+  );
+}
+
+const OTHER_USER = '22222222-2222-4222-8222-222222222222';
+const OTHERS_CLIENT = 'cc000000-0000-4000-8000-0000000000f3';
+const LATE_CLIENT = 'cc000000-0000-4000-8000-0000000000f2';
+const OVERDUE_INVOICE = 'ff000000-0000-4000-8000-000000000001';
+const DUE_KEY = `due:${CLIENT}:2026-09-01`;
+const OVERDUE_KEY = `overdue:${OVERDUE_INVOICE}`;
+
+test('the reminder job answers only the scheduler', async () => {
+  await seedReminders();
+  assert.equal((await runReminders('Bearer wrong')).status, 401);
+  delete process.env.CRON_SECRET;
+  const unset = await runReminders('Bearer ');
+  assert.equal(unset.status, 401, 'no secret refuses everyone');
+  assert.deepEqual(unset.mailed, []);
+});
+
+test('each fresh due and overdue item is emailed once, however often the job runs', async () => {
+  await seedReminders();
+  const first = await runReminders();
+  assert.deepEqual(first.body, { sent: 2 });
+  assert.deepEqual(first.mailed, [DUE_KEY, OVERDUE_KEY], 'only its own');
+  assert.match(
+    first.subjects[1] ?? '',
+    /to Fabrikam/,
+    'named from the invoice',
+  );
+  assert.deepEqual((await runReminders()).mailed, [], 'never a second time');
+});
+
+test('a send that fails stops only itself, and is tried again on the next run', async () => {
+  await seedReminders();
+  for (const [what, fail, went] of [
+    ['the service refuses one', true, [OVERDUE_KEY]],
+    ['no mail service is set', false, []],
+  ] as const) {
+    await pool.query('delete from private.reminders_sent');
+    if (!fail) delete process.env.RESEND_API_KEY;
+    try {
+      const first = await runReminders(undefined, (n) =>
+        fail && n === 0
+          ? new Response('down', { status: 500 })
+          : new Response('{}'),
+      );
+      assert.equal(first.status, 500, what);
+      assert.deepEqual(first.mailed, went, `${what}: the rest still go`);
+    } finally {
+      process.env.RESEND_API_KEY = 're_test';
+    }
+    assert.deepEqual(
+      (await runReminders()).mailed,
+      [DUE_KEY, OVERDUE_KEY].filter((k) => !went.includes(k as never)),
+      `${what}: tried again`,
+    );
+  }
+});
+
+test('no reminder past the daily limit, nor to an account that turned them off', async () => {
+  await seedReminders();
+  await pool.query(
+    `insert into private.reminders_sent (user_id,kind,ref)
+     select $1, 'due', 'earlier:' || n from generate_series(1, 50) n`,
+    [USER],
+  );
+  assert.deepEqual((await runReminders()).mailed, [], '50 in 24 hours');
+
+  await pool.query('delete from private.reminders_sent');
+  await pool.query(
+    'update user_settings set invoice_reminders = false where user_id = $1',
+    [USER],
+  );
+  try {
+    assert.deepEqual((await runReminders()).mailed, [], 'turned off');
+  } finally {
+    await pool.query(
+      'update user_settings set invoice_reminders = true where user_id = $1',
+      [USER],
+    );
+  }
+});
+
 test('a draft is stale by its period end, at the total of the work it holds', async () => {
   const r = await live();
   const { GET: stats } = await import('../src/app/api/v1/stats/route.ts');

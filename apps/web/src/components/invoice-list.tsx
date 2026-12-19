@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { DollarSign, Plus, Send } from 'lucide-react';
 import { keys } from '@stint/client';
-import { formatCurrency } from '@stint/core';
+import { formatCurrency, periodName } from '@stint/core';
 import { motion } from '@stint/design-tokens';
 import { usePrefetchInvoices } from '@/lib/client/prefetch-invoices';
 import { useMarkPaid } from '@/lib/client/use-mark-paid';
@@ -22,7 +22,7 @@ import {
 } from '@/lib/client/invoice-sections';
 import { api, type Invoice } from '@/lib/client/api';
 import { Button } from '@/components/ui/button';
-import { StatusBadge, periodName } from './invoice-bits';
+import { StatusBadge } from './invoice-bits';
 import { MarkPaidDialog } from './mark-paid-dialog';
 import { MarkSentDialog } from './mark-sent-dialog';
 import { Pip } from './home-shell';
