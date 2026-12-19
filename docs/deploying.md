@@ -119,7 +119,9 @@ Still set in the dashboard:
     `/api/v1/cron/reminders` daily with the first; the route refuses any call
     without it. The second is a Resend key with sending access to
     `runstint.com` (`docs/setup.md` §5), which the reminders send through.
-    Unset, no reminder is sent.
+    Unset, no reminder is sent. The run also reads every account as
+    `service_role`, so it needs `SUPABASE_SECRET_KEY` (below); without it,
+    the run fails with `500`.
 
 Billing, for Production only (Preview uses Stripe test-mode keys if billing
 is being tried there). Invoicing is free during beta, so nothing asks for
@@ -139,9 +141,9 @@ then aren't grandfathered.
 - `SUPABASE_SECRET_KEY` (**sensitive**), the project's secret key: the
   Stripe webhook has no user session, so it writes `subscriptions` as
   `service_role`. Without it, the webhook and the Checkout return fail with
-  `500`, and so does `/api/v1/auth/code`, which the macOS and phone apps
-  sign in through. Server-only: a `NEXT_PUBLIC_` prefix would ship it to
-  every browser.
+  `500`, and so do `/api/v1/auth/code`, which the macOS and phone apps
+  sign in through, and the daily reminder run. Server-only: a
+  `NEXT_PUBLIC_` prefix would ship it to every browser.
 
 Push, for Production and Preview: `FCM_SERVICE_ACCOUNT` (**sensitive**),
 the whole JSON key of a Firebase service account allowed to send messages
