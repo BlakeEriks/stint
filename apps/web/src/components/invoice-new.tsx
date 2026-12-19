@@ -60,7 +60,8 @@ import {
   type PaymentProfile,
   type Settings,
 } from '@/lib/client/api';
-import { DetailPage, FILL, Listing } from './page';
+import { Listing } from './listing';
+import { DetailPage, FILL } from './page';
 import { ExpenseDialog } from './expense-dialog';
 import { type Charge, ChargeDialog } from './charge-dialog';
 import { PaymentProfileDialog } from './payment-profile-dialog';

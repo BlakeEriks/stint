@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { Empty } from './page';
+import { Empty } from './listing';
 
 /** The shapes every list screen is assembled from. */
 const meta = {
-  title: 'Primitives/Page',
+  title: 'Primitives/Listing',
   component: Empty,
 } satisfies Meta<typeof Empty>;
 
