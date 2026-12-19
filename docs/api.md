@@ -497,8 +497,8 @@ reaches PostgREST, so the database fences it as well. Every table the token
 isn't meant to write carries a restrictive `connected_app()` policy
 (`pnpm verify:schema` fails one that doesn't), which leaves the token:
 
-- reading clients, projects, entries and the user's phones (so a renamed
-  running entry still reaches them)
+- reading clients, sub-clients, projects, entries and the user's phones (so
+  a renamed running entry still reaches them)
 - adding clients and projects
 - changing only the client form's fields on a client, `name` on a project
   and `task_name` on an entry, by the `connected_app_changes_only` trigger

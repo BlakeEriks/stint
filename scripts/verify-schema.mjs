@@ -98,7 +98,7 @@ try {
   // otherwise. Only the tables its MCP tools write may go unfenced; they are
   // narrowed by `connected_app_changes_only` instead.
   const APP_WRITES = ['clients', 'projects', 'time_entries'];
-  const APP_READS = ['push_devices'];
+  const APP_READS = ['push_devices', 'sub_clients'];
   const { rows: fences } = await client.query(
     `select c.relname as table,
        array(select g from unnest(array['SELECT','INSERT','UPDATE','DELETE']) g

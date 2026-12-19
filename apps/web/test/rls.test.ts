@@ -847,7 +847,7 @@ test('a connected app writes only what its tools do', async () => {
      values ($1,$2,'cc000000-0000-4000-8000-00000000000a','Alice Sub')`,
     [ALICE_SUB, ALICE],
   );
-  assert.equal((await asApp('select id from sub_clients')).length, 0);
+  assert.equal((await asApp('select id from sub_clients')).length, 1);
   await seedPushDevices();
   assert.equal(
     (await asApp('select token from push_devices')).length,

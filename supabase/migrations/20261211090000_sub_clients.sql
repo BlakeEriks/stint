@@ -36,9 +36,14 @@ create trigger t_sub_clients_touch before update on sub_clients
 alter table sub_clients enable row level security;
 create policy own_sub_clients on sub_clients for all
   using (user_id = auth.uid()) with check (user_id = auth.uid());
--- No connector tool reads or writes a sub-client.
-create policy no_connected_app on sub_clients as restrictive to authenticated
-  using (not (select connected_app())) with check (not (select connected_app()));
+-- A connector reads sub-clients, which `GET /clients` and `GET /projects`
+-- answer with; no tool writes one.
+create policy no_connected_app_insert on sub_clients as restrictive
+  for insert to authenticated with check (not (select connected_app()));
+create policy no_connected_app_update on sub_clients as restrictive
+  for update to authenticated using (not (select connected_app()));
+create policy no_connected_app_delete on sub_clients as restrictive
+  for delete to authenticated using (not (select connected_app()));
 
 grant select, insert, update, delete on sub_clients to authenticated;
 revoke all on sub_clients from anon;
