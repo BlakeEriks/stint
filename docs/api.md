@@ -274,7 +274,8 @@ is a cleared one said a second way. The pairing's Zod `422` fires only when
 reaches the database constraint, which is mapped to the same `422`.
 
 A client carries `paymentProfileId` on `POST` and `PATCH` — every field of
-`Client` is writable except `id` and `archivedAt`.
+`Client` is writable except `id`, `archivedAt` and `subClients`, which are
+written through the sub-client routes.
 
 `billingSchedule` is one value, so the period and its anchor change together:
 `null`, `{ period: 'semimonthly' | 'monthly' }`, or
