@@ -49,15 +49,15 @@ export const UnbilledClient = z.object({
 });
 
 export const EarnedPoint = z.object({
-  /** A business day, `YYYY-MM-DD` in the caller's zone. */
+  /** A counted day, `YYYY-MM-DD` in the caller's zone. */
   date: z.string(),
   /**
    * Cumulative money earned to this day. Null beyond today.
    *
    * Null rather than flat, because a line held level to the 31st reads as a
-   * month that stopped working rather than one still in progress. Weekend
-   * work is carried onto the next business day's point, so the last non-null
-   * value always equals the month's earned.
+   * month that stopped working rather than one still in progress. Work on a
+   * day that isn't counted is carried onto the next counted day's point, so
+   * the last non-null value always equals the month's earned.
    */
   actual: z.number().nullable(),
 });
@@ -82,7 +82,7 @@ export const MonthEarned = z.object({
   /**
    * Where the month lands if it keeps earning at the rate it has so far.
    *
-   * Null until three business days have elapsed. Earned-so-far over one
+   * Null until three counted days have elapsed. Earned-so-far over one
    * elapsed day carried across twenty-two is one day's work multiplied by the
    * month — a figure that swings by thousands on the second day — so it is
    * withheld rather than guessed at. It extrapolates what was earned and
@@ -91,7 +91,7 @@ export const MonthEarned = z.object({
   projected: money.nullable(),
   businessDaysElapsed: z.number().int().nonnegative(),
   businessDaysTotal: z.number().int().nonnegative(),
-  /** One point per business day of the month: the solid cumulative line. */
+  /** One point per counted day of the month: the solid cumulative line. */
   series: z.array(EarnedPoint),
   /** The dashed segment from today to month end. Null whenever `projected`
    *  is — there is no second endpoint to draw to. */

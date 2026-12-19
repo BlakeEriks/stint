@@ -645,7 +645,7 @@ export function countedDayKeysInLocalMonth(
 }
 
 /**
- * Business days a projection refuses to extrapolate from.
+ * Counted days a projection refuses to extrapolate from.
  *
  * Earned-so-far divided by one elapsed day, carried across twenty-two, is one
  * day's work multiplied by the month — a figure that swings by thousands when
