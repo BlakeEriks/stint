@@ -7,7 +7,7 @@ and deliberately nothing else.
 
 Design system, schema, shared logic and the `/api/v1/*` route handlers —
 including invoicing, payment details and PDF generation — are built and
-covered by integration tests. The app sends no email: invoices are downloaded
+covered by integration tests. Stint never emails a client: invoices are downloaded
 and sent by the user from their own address.
 
 The web app is complete: timer, calendar, clients, projects, settings,

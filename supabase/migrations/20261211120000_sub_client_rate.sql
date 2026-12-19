@@ -33,7 +33,8 @@ as $$
 $$;
 
 revoke all on function resolve_rate(numeric, numeric, numeric, numeric, numeric) from public, anon;
-grant execute on function resolve_rate(numeric, numeric, numeric, numeric, numeric) to authenticated;
+grant execute on function resolve_rate(numeric, numeric, numeric, numeric, numeric)
+  to authenticated, service_role;
 
 -- The callers keep their signatures and columns, so `create or replace`
 -- keeps each one's grant.

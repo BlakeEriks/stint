@@ -42,6 +42,8 @@ create policy no_connected_app on sub_clients as restrictive to authenticated
 
 grant select, insert, update, delete on sub_clients to authenticated;
 revoke all on sub_clients from anon;
+-- The reminder job reads the inbox's rows as `service_role` (`loadDueRows()`).
+grant select on sub_clients to service_role;
 
 -- Null for a project directly under its client, or under none.
 alter table projects add column sub_client_id uuid;
