@@ -57,8 +57,7 @@ export const Add: Story = {
 };
 
 /** On an issued invoice: only the task renames, and the invoice to void
-    for the rest is named. It's on an invoice, so it can't be billed
-    elsewhere too, nor deleted. */
+    for the rest is named. It's on an invoice, so it can't be deleted. */
 export const Locked: Story = {
   ...desktop,
   args: { existing: on(13) },
@@ -77,21 +76,6 @@ export const Locked: Story = {
     await expect(
       page.queryByRole('button', { name: 'Delete entry' }),
     ).toBeNull();
-    await expect(
-      page.queryByRole('checkbox', { name: 'Billed elsewhere' }),
-    ).toBeNull();
-  },
-};
-
-/** Billed from another tool: the box is ticked. */
-export const BilledElsewhere: Story = {
-  ...desktop,
-  args: { existing: today && { ...today, invoicedElsewhere: true } },
-  play: async ({ canvasElement }) => {
-    const page = within(canvasElement.ownerDocument.body);
-    await expect(
-      await page.findByRole('checkbox', { name: 'Billed elsewhere' }),
-    ).toBeChecked();
   },
 };
 

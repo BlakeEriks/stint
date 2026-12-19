@@ -100,33 +100,6 @@ const SUGGESTIONS: TaskNameSuggestion[] = [
 afterEach(() => vi.unstubAllGlobals());
 
 describe('EntryDialog', () => {
-  it('sends billed elsewhere as ticked, unticked, or not at all when untouched', async () => {
-    for (const [stored, press, sent] of [
-      [false, true, { invoicedElsewhere: true }],
-      [true, true, { invoicedElsewhere: false }],
-      [false, false, undefined],
-    ] as const) {
-      const calls = serve();
-      const user = userEvent.setup();
-      const { unmount } = open(entry({ invoicedElsewhere: stored }));
-
-      const box = await screen.findByRole('checkbox', {
-        name: 'Billed elsewhere',
-      });
-      if (press) await user.click(box);
-      await user.click(screen.getByRole('button', { name: 'Save' }));
-
-      await waitFor(() =>
-        expect(calls.find((c) => c.method === 'PATCH')?.body).toBeDefined(),
-      );
-      const body = calls.find((c) => c.method === 'PATCH')?.body;
-      if (sent) expect(body).toMatchObject(sent);
-      else expect(body).not.toHaveProperty('invoicedElsewhere');
-      unmount();
-      vi.unstubAllGlobals();
-    }
-  });
-
   it('shows the stored instant as local wall-clock time, and sends an edit back as an instant', async () => {
     const calls = serve();
     const user = userEvent.setup();
