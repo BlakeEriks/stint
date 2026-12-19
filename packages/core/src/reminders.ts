@@ -41,19 +41,20 @@ export function invoiceReminders(
         kind: 'due',
         ref: `${d.clientId}:${d.periodStart}`,
         subject: `${d.clientName}: ${period} is ready to invoice`,
-        body: `${formatCurrency(d.amount, d.currency)} of work from ${period} is unbilled.`,
+        body: `${formatCurrency(d.amount, d.currency)} of work for ${d.clientName} from ${period} is unbilled.`,
       };
     });
   const overdue = items.overdue
     .filter((i) => i.daysLate <= OVERDUE_GRACE_DAYS + REMINDER_WINDOW_DAYS)
-    .map(
-      (i): Reminder => ({
+    .map((i): Reminder => {
+      const invoice = `${i.invoiceNumber}${i.clientName ? ` to ${i.clientName}` : ''}`;
+      return {
         kind: 'overdue',
         ref: i.invoiceId,
-        subject: `${i.invoiceNumber}${i.clientName ? ` to ${i.clientName}` : ''} is ${i.daysLate} days late`,
-        body: `${formatCurrency(i.amount, i.currency)}, due ${monthDay(addDays(today, -i.daysLate))}, isn’t marked paid.`,
-      }),
-    );
+        subject: `${invoice} is ${i.daysLate} days late`,
+        body: `${invoice}, for ${formatCurrency(i.amount, i.currency)}, was due ${monthDay(addDays(today, -i.daysLate))}.`,
+      };
+    });
   return [...due, ...overdue];
 }
 
