@@ -52,6 +52,7 @@ const scenarios: Record<
       defaultHourlyRate: null,
       billingTimeZone: null,
       welcomedAt: null,
+      invoiceReminders: true,
     });
   },
   // Nothing in the inbox: no open invoices, no odd lengths, no unassigned

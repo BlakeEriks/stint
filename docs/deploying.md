@@ -114,6 +114,14 @@ Still set in the dashboard:
     organization auth token from Sentry's **Settings → Auth Tokens**. The
     build uploads its source maps with it, so stacks read as source. Unset,
     the build skips the upload and stacks stay minified.
+  - `CRON_SECRET` (**sensitive**) and `RESEND_API_KEY` (**sensitive**), for
+    Production only. Vercel's cron (`crons` in `apps/web/vercel.json`) calls
+    `/api/v1/cron/reminders` daily with the first; the route refuses any call
+    without it. The second is a Resend key with sending access to
+    `runstint.com` (`docs/setup.md` §5), which the reminders send through.
+    Unset, no reminder is sent. The run also reads every account as
+    `service_role`, so it needs `SUPABASE_SECRET_KEY` (below); without it,
+    the run fails with `500`.
 
 Billing, for Production only (Preview uses Stripe test-mode keys if billing
 is being tried there). Invoicing is free during beta, so nothing asks for
@@ -133,9 +141,9 @@ then aren't grandfathered.
 - `SUPABASE_SECRET_KEY` (**sensitive**), the project's secret key: the
   Stripe webhook has no user session, so it writes `subscriptions` as
   `service_role`. Without it, the webhook and the Checkout return fail with
-  `500`, and so does `/api/v1/auth/code`, which the macOS and phone apps
-  sign in through. Server-only: a `NEXT_PUBLIC_` prefix would ship it to
-  every browser.
+  `500`, and so do `/api/v1/auth/code`, which the macOS and phone apps
+  sign in through, and the daily reminder run. Server-only: a
+  `NEXT_PUBLIC_` prefix would ship it to every browser.
 
 Push, for Production and Preview: `FCM_SERVICE_ACCOUNT` (**sensitive**),
 the whole JSON key of a Firebase service account allowed to send messages
@@ -242,9 +250,9 @@ That is protection on the *deployment* URL, not a broken app — test a real
 domain instead. The release gate and `pnpm try-mac` get through by sending the
 Protection Bypass for Automation as `x-vercel-protection-bypass`.
 
-The app's own redirect is a different thing: every app page is static and
-returns 200, and a signed-out visitor is sent to `/signin` in the browser
-when the first API call returns 401.
+The app's own redirect is a different thing: `proxy.ts` sends a request
+with no session cookie to `/signin`, and one whose session has expired is
+sent there in the browser when the first API call returns 401.
 
 ## 3b. Backups
 

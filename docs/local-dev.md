@@ -33,6 +33,17 @@ is a secret, not even the local secret key. Without it, a sign-in code asked
 for by the Mac or phone app fails with a server error, and a web tab sees
 another client's timer change only when it polls.
 
+Reminder emails (`/api/v1/cron/reminders`) need two more lines:
+`CRON_SECRET=dev`, which the call below sends, and
+`MAILPIT_URL=http://localhost:54324`, where they land. Vercel runs the job
+daily in production; locally it runs when asked, on the day `x-stint-now`
+names:
+
+```bash
+curl -H 'Authorization: Bearer dev' -H 'x-stint-now: 2026-12-01T15:00:00Z' \
+  localhost:3100/api/v1/cron/reminders
+```
+
 Billing stays hidden locally until `BILLING_LIVE=true` and Stripe
 **test-mode** keys are added here too: `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` (from
 `stripe listen --forward-to localhost:3100/api/v1/billing/webhook`). The

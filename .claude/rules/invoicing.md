@@ -56,9 +56,9 @@ to UTC only on an account with no `billingTimeZone`, and sending a draft with no
 - Running timers, non-billable entries, and already-invoiced entries never
   reach an invoice.
 
-### No email
+### No email to a client
 
-**The app sends no mail.** Invoices are downloaded and sent by the user from
+**Stint never emails a client.** Invoices are downloaded and sent by the user from
 their own address; `PATCH /invoices/:id/status` records that it went out.
 `docs/positioning.md` says why, and it is not a gap to fill.
 

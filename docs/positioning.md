@@ -98,9 +98,11 @@ and whole. A design that adds a fixed cost changes this section first.
 
 **There is no team, so there is nothing to build for one.**
 
-**The app sends no mail.** We render the PDF and the user sends it from their
-own address, where their domain's reputation gets it delivered and their Sent
-folder keeps a copy. Competitors email invoices, so expect the comparison.
+**Stint never emails your client.** We render the PDF and the user sends it
+from their own address, where their domain's reputation gets it delivered and
+their Sent folder keeps a copy. Competitors email invoices, so expect the
+comparison. The only mail Stint sends goes to the user: sign-in, and one
+reminder when a period is ready to invoice or an invoice is overdue.
 
 ## What this is a bet on
 
