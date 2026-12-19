@@ -120,11 +120,13 @@ test('only what the invoice bills is counted', () => {
       entry({ id: 'a' }),
       entry({ id: 'b', isBillable: false }),
       entry({ id: 'c', userDefaultRate: null }),
+      // Rated by its sub-client alone, so it is on a line.
+      entry({ id: 'd', userDefaultRate: null, subClientRate: 0 }),
     ],
     SEPT,
   );
-  assert.deepEqual(s.project, [{ project: 'Portal', hours: 1 }]);
-  assert.equal(s.totalHours, 1);
+  assert.deepEqual(s.project, [{ project: 'Portal', hours: 2 }]);
+  assert.equal(s.totalHours, 2);
 });
 
 test('one row is still a schedule', () => {
@@ -220,6 +222,7 @@ test('page 2 offers each table the grouping does not already print', () => {
   const offered = {
     summary: ['project', 'week', 'date'],
     project: ['week', 'date'],
+    sub_client: ['project', 'week', 'date'],
     day: ['project', 'week'],
     task: ['project', 'week', 'date'],
     entry: ['project', 'week', 'date'],

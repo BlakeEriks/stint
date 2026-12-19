@@ -87,6 +87,7 @@ export function buildSchedules(
       resolveRate({
         entryRateOverride: e.rateOverride,
         projectRate: e.projectRate,
+        subClientRate: e.subClientRate,
         clientRate: e.clientRate,
         userDefaultRate: e.userDefaultRate,
       }) != null,

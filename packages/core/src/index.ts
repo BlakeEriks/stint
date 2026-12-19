@@ -20,4 +20,5 @@ export * from './billable.ts';
 export * from './push.ts';
 export * from './refusals.ts';
 export * from './legend.ts';
+export * from './colors.ts';
 export * from './reminders.ts';

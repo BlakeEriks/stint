@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
  * Tween a figure from whatever it last showed to what the server now says.
  *
  * The screen's largest numbers move for reasons the user cannot compute in
- * their head — a four-level rate lookup, an invoice clearing. Landing on the
+ * their head — a five-level rate lookup, an invoice clearing. Landing on the
  * new figure without the travel makes it look like the old one was wrong.
  */
 

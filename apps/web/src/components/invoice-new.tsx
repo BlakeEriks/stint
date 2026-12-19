@@ -96,6 +96,11 @@ const GROUPINGS: { value: GroupingMode; label: string; hint: string }[] = [
     hint: 'Entries with the same name and rate are summed.',
   },
   { value: 'project', label: 'By project', hint: 'One line per project.' },
+  {
+    value: 'sub_client',
+    label: 'By sub-client',
+    hint: 'One line per sub-client and rate.',
+  },
   { value: 'day', label: 'By day', hint: 'One line per day worked.' },
 ];
 
@@ -791,12 +796,15 @@ function Controls({
           clients={clients}
           value={draft.clientId || null}
           autoFocus={!editing && draft.clientId === ''}
-          // Another client brings its own payment details.
+          // Another client brings its own payment details, and may have no
+          // sub-clients to group by.
           onChange={(id) =>
             setDraft((d) => ({
               ...d,
               clientId: id ?? '',
               paymentProfileId: '',
+              groupingMode:
+                d.groupingMode === 'sub_client' ? null : d.groupingMode,
             }))
           }
           placeholder="Choose a client…"
@@ -816,6 +824,9 @@ function Controls({
         <Field label="Show time as" htmlFor="inv-group">
           <GroupingPicker
             value={shown.groupingMode}
+            subClients={clients.some(
+              (c) => c.id === draft.clientId && c.subClients.length > 0,
+            )}
             onChange={(mode) => setDraft((d) => ({ ...d, groupingMode: mode }))}
           />
         </Field>
@@ -1502,12 +1513,21 @@ function PaymentMenu({
  */
 function GroupingPicker({
   value,
+  subClients,
   onChange,
 }: {
   value: GroupingMode;
+  /** Whether the chosen client has a sub-client, archived or not: an
+   *  archived one's time is still billed. */
+  subClients: boolean;
   onChange: (mode: GroupingMode) => void;
 }) {
   const selected = GROUPINGS.find((g) => g.value === value);
+  /* A client with no sub-clients isn't offered the grouping, unless its
+     last invoice carried it here. */
+  const offered = GROUPINGS.filter(
+    (g) => g.value !== 'sub_client' || subClients || value === 'sub_client',
+  );
 
   return (
     <DropdownMenu>
@@ -1521,7 +1541,7 @@ function GroupingPicker({
           value={value}
           onValueChange={(v) => onChange(v as GroupingMode)}
         >
-          {GROUPINGS.map((g) => (
+          {offered.map((g) => (
             <DropdownMenuRadioItem
               key={g.value}
               value={g.value}

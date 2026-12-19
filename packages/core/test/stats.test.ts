@@ -21,7 +21,6 @@ import {
   projectNamesFrom,
   revenueByDay,
   buildWeek,
-  scalar,
   type UnbilledRow,
 } from '../src/stats.ts';
 
@@ -829,15 +828,6 @@ test('the open count is the sent invoices, and only those', () => {
     rows.filter((i) => Number(buildAwaitingPayment([i])) > 0).length,
     'it counts what awaitingPayment sums',
   );
-});
-
-// ── scalar ──────────────────────────────────────────────────────────
-
-test('scalar reads both rpc shapes and a numeric string', () => {
-  assert.equal(scalar('1234.50'), 1234.5);
-  assert.equal(scalar([{ month_revenue: '99.00' }]), 99);
-  assert.equal(scalar(null), 0);
-  assert.equal(scalar([]), 0);
 });
 
 test('an overlap with billed time opens the unbilled entry and names the invoice', () => {

@@ -110,6 +110,24 @@ test('ids differ per user, so two accounts never collide', async () => {
   assert.notEqual((await preview()).rows[0]?.id, other.rows[0]?.id);
 });
 
+test('a matched project under a sub-client takes the sub-client’s rate', async () => {
+  const p = await preview({
+    projects: [
+      {
+        id: 'p1',
+        name: 'site',
+        clientId: 'c1',
+        hourlyRate: null,
+        subClientRate: 41,
+        isBillableDefault: true,
+        archived: false,
+      },
+    ],
+  });
+  assert.equal(p.rows[0]?.resolvedRate, 41);
+  assert.equal(p.rows[0]?.rateSource, 'sub_client');
+});
+
 test('a rate is never taken from the export amount, and 0 is a real rate', async () => {
   const row = (await preview()).rows[0];
   assert.equal(row?.projectId, 'p1', 'matched case- and space-insensitively');

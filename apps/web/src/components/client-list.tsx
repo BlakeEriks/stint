@@ -5,11 +5,18 @@ import { useDialog } from '@/lib/client/use-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { ArchiveRestore, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { api, type Client, type Expense, type Project } from '@/lib/client/api';
+import {
+  api,
+  type Client,
+  type Expense,
+  type Project,
+  type SubClient,
+} from '@/lib/client/api';
 import { useAllProjects } from '@/lib/client/use-project-colors';
 import { Listing, Page, UNDER_TITLE_BAR } from './page';
 import { Pip } from './home-shell';
 import { ClientDialog } from './client-dialog';
+import { SubClientDialog } from './sub-client-dialog';
 import { ProjectDialog } from './project-dialog';
 import { ClientExpenses } from './client-expenses';
 import { ExpenseDialog } from './expense-dialog';
@@ -19,7 +26,7 @@ import { BILLING_PERIOD_LABELS } from '@stint/core';
 import { ProjectRate, rateLabel } from './project-rate';
 import { useRestoreClient } from '@/lib/client/use-archive-client';
 import { useRestoreProject } from '@/lib/client/use-restore-project';
-import { useMediaQuery } from '@/lib/client/use-media-query';
+import { useRestoreSubClient } from '@/lib/client/use-archive-sub-client';
 
 /**
  * Every client as a group of its projects and the expenses it owes back,
@@ -28,8 +35,10 @@ import { useMediaQuery } from '@/lib/client/use-media-query';
  *
  * It is for editing, not reporting: what is owed and how many hours went in
  * belong to a reports screen. Every action is the Edit on the thing it
- * changes, opening a dialog; a project or an expense is added from the
- * heading of the client it belongs to. Each client's heading pins under the
+ * changes, opening a dialog; a project, a sub-client or an expense is added
+ * from the end of the client's section. A sub-client is a band under its
+ * client's own projects, with its projects hanging from a line beneath it.
+ * Each client's heading pins under the
  * frame's title bar as the list scrolls, so the rows in view always say
  * whose they are. Archived clients wait below the active ones in a collapsed
  * section whose count stays visible, so nothing looks deleted, and a client's
@@ -37,11 +46,18 @@ import { useMediaQuery } from '@/lib/client/use-media-query';
  * row restores in one press. `Screens/Clients` shows each state.
  */
 export function ClientList() {
-  /* `null` is a new project for no client; a string, for that client. */
-  const [creating, setCreating] = useState<string | null | undefined>();
+  /* Where a new project goes: `clientId` null is no client, and
+     `subClientId` null is directly under the client. */
+  const [creating, setCreating] = useState<{
+    clientId: string | null;
+    subClientId: string | null;
+  }>();
   const editing = useDialog<Project>();
   const editingClient = useDialog<Client>();
   const addingExpense = useDialog<Client>();
+  /* By id, so the dialog reads the client as the list holds it now: its
+     colors in use change with every sub-client added. */
+  const subClient = useDialog<{ clientId: string; subClientId?: string }>();
   const [addingClient, setAddingClient] = useState(false);
 
   const clientQuery = useQuery({
@@ -70,6 +86,7 @@ export function ClientList() {
   }, [expenseData]);
 
   const restoreClient = useRestoreClient();
+  const restoreSubClient = useRestoreSubClient();
   const restoreProject = useRestoreProject(
     clientQuery.data?.clients.filter((c) => !c.archivedAt),
   );
@@ -102,11 +119,16 @@ export function ClientList() {
         empty="Who's paying you? Add a client and what you charge them."
       >
         {(shown) => {
-          const row = (project: Project, client: Client | null) => (
+          const row = (
+            project: Project,
+            client: Client | null,
+            under?: SubClient,
+          ) => (
             <Row
               key={project.id}
               project={project}
               client={client}
+              subClient={under}
               defaultRate={defaultRate}
               onEdit={() => editing.show(project)}
               onRestore={() => restoreProject.mutate(project)}
@@ -119,8 +141,46 @@ export function ClientList() {
               defaultRate={defaultRate}
               onEditClient={editingClient.show}
               onRestoreClient={restoreClient.mutate}
-              onAdd={() => setCreating(g.client?.id ?? null)}
+              onAdd={() =>
+                setCreating({
+                  clientId: g.client?.id ?? null,
+                  subClientId: null,
+                })
+              }
+              onAddSubClient={() =>
+                g.client && subClient.show({ clientId: g.client.id })
+              }
               onAddExpense={() => g.client && addingExpense.show(g.client)}
+              subClients={g.subClients.map(({ subClient: sub, projects }) => {
+                const client = g.client as Client;
+                // Under an archived client everything is already behind
+                // Archived, so a band's projects stay as they are.
+                const shown = (p: Project) =>
+                  client.archivedAt != null || p.archivedAt == null;
+                return (
+                  <SubClientGroup
+                    key={sub.id}
+                    subClient={sub}
+                    client={client}
+                    defaultRate={defaultRate}
+                    onEdit={() =>
+                      subClient.show({
+                        clientId: client.id,
+                        subClientId: sub.id,
+                      })
+                    }
+                    onRestore={() => restoreSubClient.mutate(sub)}
+                    onAdd={() =>
+                      setCreating({ clientId: client.id, subClientId: sub.id })
+                    }
+                    folded={projects
+                      .filter((p) => !shown(p))
+                      .map((p) => row(p, client, sub))}
+                  >
+                    {projects.filter(shown).map((p) => row(p, client, sub))}
+                  </SubClientGroup>
+                );
+              })}
               expenses={
                 g.client ? (
                   <ClientExpenses
@@ -162,7 +222,8 @@ export function ClientList() {
       <ProjectDialog
         open={creating !== undefined}
         onOpenChange={(open) => !open && setCreating(undefined)}
-        defaultClientId={creating}
+        defaultClientId={creating?.clientId}
+        defaultSubClientId={creating?.subClientId}
       />
       <ProjectDialog
         open={editing.open}
@@ -184,6 +245,10 @@ export function ClientList() {
         />
       ) : null}
       <ClientDialog open={addingClient} onOpenChange={setAddingClient} />
+      <SubClientOf
+        dialog={subClient}
+        clients={clientQuery.data?.clients ?? []}
+      />
     </Page>
   );
 }
@@ -210,44 +275,65 @@ function clientRate(client: Client, defaultRate: number | null) {
   return 'No rate';
 }
 
-const SM = '(width >= 40rem)';
+/** A ghost "+ Thing", named for whose it is. */
+function Add({
+  label,
+  name,
+  onClick,
+}: {
+  label: string;
+  name: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={onClick}
+      aria-label={name}
+      className="text-muted"
+    >
+      <Plus aria-hidden strokeWidth={2.25} />
+      {label}
+    </Button>
+  );
+}
 
+/** What a client's section ends with: the ways to add to it. "No client"
+    takes only a project. */
 function ClientAdds({
   client,
   onAdd,
+  onAddSubClient,
   onAddExpense,
 }: {
   client: Client | null;
   onAdd: () => void;
+  onAddSubClient: () => void;
   onAddExpense: () => void;
 }) {
   return (
-    <>
-      <Button
-        variant="ghost"
-        size="sm"
+    <div className="-mx-2 mt-1 flex flex-wrap gap-1">
+      <Add
+        label="Project"
+        name={client ? `Project for ${client.name}` : 'Project with no client'}
         onClick={onAdd}
-        aria-label={
-          client ? `Project for ${client.name}` : 'Project with no client'
-        }
-        className="text-muted"
-      >
-        <Plus aria-hidden strokeWidth={2.25} />
-        Project
-      </Button>
+      />
       {client ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onAddExpense}
-          aria-label={`Expense for ${client.name}`}
-          className="text-muted"
-        >
-          <Plus aria-hidden strokeWidth={2.25} />
-          Expense
-        </Button>
+        <>
+          <Add
+            label="Sub-client"
+            name={`Sub-client for ${client.name}`}
+            onClick={onAddSubClient}
+          />
+          <Add
+            label="Expense"
+            name={`Expense for ${client.name}`}
+            onClick={onAddExpense}
+          />
+        </>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -255,9 +341,9 @@ function ClientAdds({
  * One client and its projects, a region of the panel: a heading, then rows
  * indented to its name, so the belonging is drawn rather than labeled — no
  * "Projects" subheader. The heading pins under the frame's title bar while
- * its rows scroll, and holds the actions on the client: a project or an expense is
- * added from it, where there is room. On a phone the two adds sit under the
- * rows instead, since the heading there has width only for the name.
+ * its rows scroll, and holds the client's Edit. Its own projects come first,
+ * then its sub-clients, then its expenses, and the section ends with its
+ * adds, at every width.
  *
  * "No client" is a grouping, not a record: muted, with no rate, no
  * expenses and no Edit. Nor is it "Internal work" — null also covers work
@@ -270,7 +356,9 @@ function ClientGroup({
   onEditClient,
   onRestoreClient,
   onAdd,
+  onAddSubClient,
   onAddExpense,
+  subClients,
   expenses,
   folded,
   children,
@@ -280,7 +368,10 @@ function ClientGroup({
   onEditClient: (client: Client) => void;
   onRestoreClient: (client: Client) => void;
   onAdd: () => void;
+  onAddSubClient: () => void;
   onAddExpense: () => void;
+  /** The client's sub-clients, each a band over its own projects. */
+  subClients: React.ReactNode[];
   /** The client's Expenses, below its projects. "No client" has none: an
    *  expense is always some client's to pay back. */
   expenses: React.ReactNode;
@@ -290,12 +381,6 @@ function ClientGroup({
   children: React.ReactNode[];
 }) {
   const archived = client?.archivedAt != null;
-  const inHeading = useMediaQuery(SM);
-  /* An archived client bills nothing new, so nothing is added to it until
-     it is restored. */
-  const adds = archived ? null : (
-    <ClientAdds client={client} onAdd={onAdd} onAddExpense={onAddExpense} />
-  );
   return (
     <section className="border-t border-edge-subtle first:border-t-0">
       {/* `-mx-2 px-2`: the heading paints as wide as a row's highlight
@@ -327,7 +412,6 @@ function ClientGroup({
         {/* `-mr-2`: the last ghost's padding, so its glyph ends where the
             rows' pencils do. */}
         <div className="-mr-2 flex flex-none gap-0.5">
-          {inHeading ? adds : null}
           {client && archived ? (
             <RestoreButton
               name={client.name}
@@ -357,30 +441,177 @@ function ClientGroup({
       <div className="pb-3 pl-[calc(9px+0.75rem)]">
         {children.length > 0 ? (
           <ul className="divide-y divide-edge-grid">{children}</ul>
-        ) : folded.length > 0 ? null : (
+        ) : folded.length > 0 || subClients.length > 0 ? null : (
           <p className="pt-1 pb-1 type-support text-subtle">No projects yet.</p>
         )}
         <ArchivedFold count={folded.length}>
           <ul className="divide-y divide-edge-grid">{folded}</ul>
         </ArchivedFold>
+        {subClients}
         {expenses}
-        {inHeading ? null : (
-          <div className="-mx-2 mt-1 flex flex-wrap gap-1">{adds}</div>
+        {/* An archived client bills nothing new, so nothing is added to it
+            until it is restored. */}
+        {archived ? null : (
+          <ClientAdds
+            client={client}
+            onAdd={onAdd}
+            onAddSubClient={onAddSubClient}
+            onAddExpense={onAddExpense}
+          />
         )}
       </div>
     </section>
   );
 }
 
+/**
+ * One sub-client: a band that is its Edit, tinted so it reads as a small
+ * heading among the client's rows, then its projects hanging from a guide
+ * line and ending with their own add. Not a `<section>`: it is part of its
+ * client's.
+ *
+ * Archived, it is the band alone with Restore, since it and its projects
+ * take no new time until it is back.
+ */
+function SubClientGroup({
+  subClient,
+  client,
+  defaultRate,
+  onEdit,
+  onRestore,
+  onAdd,
+  folded,
+  children,
+}: {
+  subClient: SubClient;
+  client: Client;
+  defaultRate: number | null;
+  onEdit: () => void;
+  onRestore: () => void;
+  onAdd: () => void;
+  folded: React.ReactNode[];
+  children: React.ReactNode[];
+}) {
+  const archived = subClient.archivedAt != null;
+  /* Under an archived client a sub-client bills nothing new either. */
+  const live = !archived && client.archivedAt == null;
+  return (
+    <div className="mt-2 mb-1">
+      {/* The band bleeds as a row's highlight does (`rowBleed`), and its
+          Restore sits beside the button, since a button cannot hold
+          another. */}
+      <div className="-mx-2 flex items-center gap-1 rounded-lg border border-edge-subtle bg-surface-elevated px-1 transition-colors hover:border-edge-default hover:bg-surface-hover">
+        <button
+          type="button"
+          onClick={onEdit}
+          className={`${rowButton} flex min-w-0 flex-1 items-center gap-2.5 py-[7px]`}
+        >
+          <Pip color={subClient.color ?? client.color} />
+          <span className="sr-only">Edit</span>{' '}
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span
+                className={`truncate type-control ${live ? 'text-strong' : 'text-muted'}`}
+              >
+                {subClient.name}
+              </span>
+              {archived ? (
+                <span className="flex-none type-badge text-subtle">
+                  Archived
+                </span>
+              ) : null}
+            </span>
+            {live ? (
+              <span className="block truncate type-support text-subtle">
+                {subClientRate(subClient, client, defaultRate)}
+              </span>
+            ) : null}
+          </span>
+          {archived ? null : (
+            <Pencil
+              aria-hidden
+              strokeWidth={1.75}
+              className="size-3.5 flex-none text-subtle group-hover:text-strong"
+            />
+          )}
+        </button>
+        {archived ? (
+          <RestoreButton name={subClient.name} onRestore={onRestore} />
+        ) : null}
+      </div>
+      {archived ? null : (
+        <div className="mt-0.5 ml-2 border-l border-edge-default pl-[18px]">
+          {children.length > 0 ? (
+            <ul className="divide-y divide-edge-grid">{children}</ul>
+          ) : folded.length > 0 ? null : (
+            <p className="py-2 type-support text-subtle">No projects yet.</p>
+          )}
+          <ArchivedFold count={folded.length}>
+            <ul className="divide-y divide-edge-grid">{folded}</ul>
+          </ArchivedFold>
+          {live ? (
+            <div className="-mx-2 mt-1 flex">
+              <Add
+                label="Project"
+                name={`Project for ${subClient.name}`}
+                onClick={onAdd}
+              />
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A sub-client's own rate, or the one it falls back to and whose it is. */
+function subClientRate(
+  subClient: SubClient,
+  client: Client,
+  defaultRate: number | null,
+) {
+  if (subClient.hourlyRate != null)
+    return rateLabel(subClient.hourlyRate, client);
+  if (client.hourlyRate != null)
+    return `${rateLabel(client.hourlyRate, client)} · from client`;
+  return clientRate(client, defaultRate);
+}
+
+/** The sub-client dialog, on the client as the list holds it now. */
+function SubClientOf({
+  dialog,
+  clients,
+}: {
+  dialog: ReturnType<
+    typeof useDialog<{ clientId: string; subClientId?: string }>
+  >;
+  clients: Client[];
+}) {
+  const client = clients.find((c) => c.id === dialog.subject?.clientId);
+  if (!client) return null;
+  return (
+    <SubClientDialog
+      open={dialog.open}
+      onOpenChange={dialog.onOpenChange}
+      client={client}
+      subClient={client.subClients.find(
+        (s) => s.id === dialog.subject?.subClientId,
+      )}
+    />
+  );
+}
+
 function Row({
   project,
   client,
+  subClient,
   defaultRate,
   onEdit,
   onRestore,
 }: {
   project: Project;
   client: Client | null;
+  subClient?: SubClient;
   defaultRate: number | null;
   onEdit: () => void;
   onRestore: () => void;
@@ -416,6 +647,7 @@ function Row({
           {recedes ? null : (
             <ProjectRate
               project={project}
+              subClient={subClient}
               client={client}
               userDefaultRate={defaultRate}
             />
@@ -494,12 +726,15 @@ function RestoreButton({
 
 interface Group {
   client: Client | null;
+  /** The projects directly under the client. */
   projects: Project[];
+  subClients: { subClient: SubClient; projects: Project[] }[];
 }
 
 /**
  * Active clients in name order, then "No client", then archived clients in
- * name order; within each, active projects A–Z, then archived ones.
+ * name order; within each, active projects A–Z, then archived ones, and its
+ * sub-clients the same way, each with its own projects.
  *
  * "No client" is last of the active because it is the residue, not a peer:
  * everything above is a named engagement and this is what did not belong to
@@ -508,19 +743,34 @@ interface Group {
  */
 function group(projects: Project[], clients: Client[]): Group[] {
   const byId = new Map(clients.map((c) => [c.id, c]));
-  const ordered = [...projects].sort(
-    (a, b) =>
-      Number(a.archivedAt != null) - Number(b.archivedAt != null) ||
-      a.name.localeCompare(b.name),
-  );
+  const archivedLast = (
+    a: { name: string; archivedAt: string | null },
+    b: { name: string; archivedAt: string | null },
+  ) =>
+    Number(a.archivedAt != null) - Number(b.archivedAt != null) ||
+    a.name.localeCompare(b.name);
+  const ordered = [...projects].sort(archivedLast);
   const named = (archived: boolean): Group[] =>
     clients
       .filter((c) => (c.archivedAt != null) === archived)
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((client) => ({
-        client,
-        projects: ordered.filter((p) => p.clientId === client.id),
-      }));
+      .map((client) => {
+        const own = ordered.filter((p) => p.clientId === client.id);
+        const subClients = [...client.subClients].sort(archivedLast);
+        const known = new Set(subClients.map((s) => s.id));
+        return {
+          client,
+          /* A project whose sub-client is missing stays visible under its
+             client rather than dropping a row. */
+          projects: own.filter(
+            (p) => p.subClientId == null || !known.has(p.subClientId),
+          ),
+          subClients: subClients.map((subClient) => ({
+            subClient,
+            projects: own.filter((p) => p.subClientId === subClient.id),
+          })),
+        };
+      });
 
   /* A project whose client is missing (not merely archived) would otherwise
      vanish. Keep it visible under "No client" rather than dropping a row. */
@@ -529,7 +779,9 @@ function group(projects: Project[], clients: Client[]): Group[] {
   );
   return [
     ...named(false),
-    ...(orphaned.length > 0 ? [{ client: null, projects: orphaned }] : []),
+    ...(orphaned.length > 0
+      ? [{ client: null, projects: orphaned, subClients: [] }]
+      : []),
     ...named(true),
   ];
 }

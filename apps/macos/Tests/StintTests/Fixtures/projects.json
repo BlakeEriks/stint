@@ -1,16 +1,18 @@
 {
   "projects": [
     {
-      "id": "01a15408-6a00-7da2-903e-7e9b3a3b0cac",
-      "clientId": "01a15408-6a00-7db3-8d21-4aca2523f8b6",
+      "id": "01a15408-6a00-79d5-99f1-70e6f8fdb6fa",
+      "clientId": "01a15408-6a00-7e49-9435-643a9142b65c",
+      "subClientId": "01a15408-6a00-7d7d-a980-966f3e16e92f",
       "name": "Old",
       "hourlyRate": null,
       "isBillableDefault": true,
       "archivedAt": "2026-10-19T11:00:00+00:00"
     },
     {
-      "id": "01a15408-6a00-72c5-8214-b2640ecffc07",
-      "clientId": "01a15408-6a00-7db3-8d21-4aca2523f8b6",
+      "id": "01a15408-6a00-7d47-8382-459e824ac830",
+      "clientId": "01a15408-6a00-7e49-9435-643a9142b65c",
+      "subClientId": null,
       "name": "Site",
       "hourlyRate": 150,
       "isBillableDefault": true,

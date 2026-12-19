@@ -30,7 +30,16 @@ function stubFetch(names = NAMES) {
       ? { taskNames: names.slice(0, limit) }
       : path.includes('/projects')
         ? { projects: [{ id: 'p1', name: 'Ledger', clientId: 'c1' }] }
-        : { clients: [{ id: 'c1', name: 'Northwind', color: '#8ab4f8' }] };
+        : {
+            clients: [
+              {
+                id: 'c1',
+                name: 'Northwind',
+                color: '#8ab4f8',
+                subClients: [],
+              },
+            ],
+          };
     return new Response(JSON.stringify(body), { status: 200 });
   });
   vi.stubGlobal('fetch', fetch);

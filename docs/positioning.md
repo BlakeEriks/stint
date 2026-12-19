@@ -10,6 +10,10 @@ A US contractor who bills by the hour, works alone, and invoices their own
 clients. Not an agency, not a team lead, not a freelancer on a platform that
 already invoices for them.
 
+A contractor paid by one client for work done for that client's own clients
+is still this user: a client can have **sub-clients**, which say who the work
+is for. Only the client is invoiced.
+
 **US first.** USD, US date and number formats, ACH routing and account numbers,
 1099 and W-9 framing, and no tax line by default (`tax_rate` is 0). Other
 countries are additive, never the baseline, and never inferred from sample

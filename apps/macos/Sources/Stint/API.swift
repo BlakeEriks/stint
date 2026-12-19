@@ -30,16 +30,37 @@ struct TaskName: Codable, Identifiable, Equatable {
 struct Project: Codable, Identifiable, Equatable {
     let id: String
     let clientId: String?
+    /// One of the client's sub-clients: who the work is for.
+    var subClientId: String? = nil
     let name: String
     let hourlyRate: Double?
     let isBillableDefault: Bool
     let archivedAt: Date?
 }
 
+struct SubClient: Codable, Identifiable, Equatable {
+    let id: String
+    let name: String
+    let color: String?
+}
+
 struct Client: Codable, Identifiable, Equatable {
     let id: String
     let name: String
     let color: String?
+    var subClients: [SubClient] = []
+}
+
+extension Client {
+    /// `subClients` missing reads as none, so a snapshot cached before
+    /// there were any still loads.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        color = try c.decodeIfPresent(String.self, forKey: .color)
+        subClients = try c.decodeIfPresent([SubClient].self, forKey: .subClients) ?? []
+    }
 }
 
 /// `GET /stats`, narrowed to the one figure the panel shows: what today's

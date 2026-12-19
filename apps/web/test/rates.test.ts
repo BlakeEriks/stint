@@ -21,6 +21,7 @@ const USER = '11111111-1111-1111-1111-111111111111';
 const LEVELS = {
   entry: [null, 0, 11],
   project: [null, 0, 23],
+  subClient: [null, 0, 41],
   client: [null, 0, 37],
   default: [null, 0, 53],
 } as const;
@@ -28,9 +29,11 @@ const LEVELS = {
 interface Fixture {
   id: string;
   clientId: string | null;
+  subClientId: string | null;
   projectId: string | null;
   rateOverride: number | null;
   projectRate: number | null;
+  subClientRate: number | null;
   clientRate: number | null;
   isBillable: boolean;
   durationSeconds: number;
@@ -40,7 +43,7 @@ let pool: pg.Pool;
 let fixtures: Fixture[] = [];
 let userDefaultRate: number | null = null;
 
-/** The window every fixture entry falls inside, for month_revenue. */
+/** The window every fixture entry falls inside. */
 const FROM = '2026-03-01T00:00:00Z';
 const TO = '2026-04-01T00:00:00Z';
 
@@ -58,9 +61,10 @@ after(async () => {
 });
 
 /**
- * One client per clientRate and two projects per projectRate under it, so the
- * rollup's group-by sees several projects per client and two clients that
- * differ only in their rate.
+ * One client per clientRate, a sub-client per subClientRate under it, and two
+ * projects per projectRate: one under the sub-client and one directly under
+ * the client. So a rollup's group-by sees several projects per client, work
+ * with and without a sub-client, and two clients that differ only in rate.
  */
 async function seed(defaultRate: number | null): Promise<void> {
   userDefaultRate = defaultRate;
@@ -74,6 +78,7 @@ async function seed(defaultRate: number | null): Promise<void> {
   await pool.query('delete from time_entries');
   await pool.query('delete from invoices');
   await pool.query('delete from projects');
+  await pool.query('delete from sub_clients');
   await pool.query('update clients set payment_profile_id = null');
   await pool.query('delete from payment_profiles');
   await pool.query('delete from clients');
@@ -90,72 +95,91 @@ async function seed(defaultRate: number | null): Promise<void> {
       [clientId, USER, `Client ${clientRate ?? 'null'}`, clientRate],
     );
 
-    for (const projectRate of LEVELS.project) {
-      // The rollup must fold these into one (client, rate) bucket.
-      for (const suffix of ['a', 'b']) {
-        const projectId = uuidv7();
-        await pool.query(
-          `insert into projects (id,user_id,client_id,name,hourly_rate)
-           values ($1,$2,$3,$4,$5)`,
-          [
-            projectId,
-            USER,
-            clientId,
-            `P${projectRate ?? 'null'}${suffix}`,
-            projectRate,
-          ],
-        );
+    for (const subClientRate of LEVELS.subClient) {
+      const subClientId = uuidv7();
+      await pool.query(
+        `insert into sub_clients (id,user_id,client_id,name,hourly_rate)
+         values ($1,$2,$3,$4,$5)`,
+        [
+          subClientId,
+          USER,
+          clientId,
+          `Sub ${subClientRate ?? 'null'}`,
+          subClientRate,
+        ],
+      );
 
-        for (const rateOverride of LEVELS.entry) {
-          for (const isBillable of [true, false]) {
-            const id = uuidv7();
-            // Not an even fraction of an hour, and not a whole number of
-            // minutes either: 3603 s at $150 is the half-cent case that
-            // split the two languages before hours were priced as printed.
-            const durationSeconds = 1200 + (minute % 7) * 60 + (minute % 5) * 3;
-            const startedAt = new Date(
-              Date.parse(FROM) + minute * 3_600_000,
-            ).toISOString();
-            const endedAt = new Date(
-              Date.parse(startedAt) + durationSeconds * 1000,
-            ).toISOString();
-            minute += 1;
-
-            await pool.query(
-              `insert into time_entries
-                 (id,user_id,project_id,task_name,started_at,ended_at,
-                  is_billable,rate_override)
-               values ($1,$2,$3,$4,$5,$6,$7,$8)`,
-              [
-                id,
-                USER,
-                projectId,
-                'Work',
-                startedAt,
-                endedAt,
-                isBillable,
-                rateOverride,
-              ],
-            );
-
-            fixtures.push({
-              id,
-              clientId,
+      for (const projectRate of LEVELS.project) {
+        // `unbilled_by_client` must fold these into one (client, rate) bucket.
+        for (const under of [subClientId, null]) {
+          const projectId = uuidv7();
+          await pool.query(
+            `insert into projects (id,user_id,client_id,sub_client_id,name,hourly_rate)
+             values ($1,$2,$3,$4,$5,$6)`,
+            [
               projectId,
-              rateOverride,
+              USER,
+              clientId,
+              under,
+              `P${projectRate ?? 'null'}${under ? 'a' : 'b'}`,
               projectRate,
-              clientRate,
-              isBillable,
-              durationSeconds,
-            });
+            ],
+          );
+
+          for (const rateOverride of LEVELS.entry) {
+            for (const isBillable of [true, false]) {
+              const id = uuidv7();
+              // Not an even fraction of an hour, and not a whole number of
+              // minutes either: 3603 s at $150 is the half-cent case that
+              // split the two languages before hours were priced as printed.
+              const durationSeconds =
+                1200 + (minute % 7) * 60 + (minute % 5) * 3;
+              const startedAt = new Date(
+                Date.parse(FROM) + minute * 3_600_000,
+              ).toISOString();
+              const endedAt = new Date(
+                Date.parse(startedAt) + durationSeconds * 1000,
+              ).toISOString();
+              minute += 1;
+
+              await pool.query(
+                `insert into time_entries
+                   (id,user_id,project_id,task_name,started_at,ended_at,
+                    is_billable,rate_override)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+                [
+                  id,
+                  USER,
+                  projectId,
+                  'Work',
+                  startedAt,
+                  endedAt,
+                  isBillable,
+                  rateOverride,
+                ],
+              );
+
+              fixtures.push({
+                id,
+                clientId,
+                subClientId: under,
+                projectId,
+                rateOverride,
+                projectRate,
+                subClientRate: under ? subClientRate : null,
+                clientRate,
+                isBillable,
+                durationSeconds,
+              });
+            }
           }
         }
       }
     }
   }
 
-  // No project: the chain skips project AND client, since the rollups reach
-  // the client only through the project.
+  // No project: the chain skips project, sub-client AND client, since the
+  // rollups reach those only through the project.
   const orphan = uuidv7();
   await pool.query(
     `insert into time_entries
@@ -166,9 +190,11 @@ async function seed(defaultRate: number | null): Promise<void> {
   fixtures.push({
     id: orphan,
     clientId: null,
+    subClientId: null,
     projectId: null,
     rateOverride: null,
     projectRate: null,
+    subClientRate: null,
     clientRate: null,
     isBillable: true,
     durationSeconds: 5400,
@@ -178,6 +204,7 @@ async function seed(defaultRate: number | null): Promise<void> {
 const ctxOf = (f: Fixture) => ({
   entryRateOverride: f.rateOverride,
   projectRate: f.projectRate,
+  subClientRate: f.subClientRate,
   clientRate: f.clientRate,
   userDefaultRate,
 });
@@ -204,7 +231,7 @@ test('resolve_entry_rate matches resolveRate for every combination', async () =>
       assert.equal(
         sql.get(f.id),
         resolveRate(ctxOf(f)),
-        `default=${defaultRate} client=${f.clientRate} project=${f.projectRate} entry=${f.rateOverride}`,
+        `default=${defaultRate} client=${f.clientRate} subClient=${f.subClientRate} project=${f.projectRate} entry=${f.rateOverride}`,
       );
     }
   }
@@ -215,7 +242,10 @@ test('0 at a level is a rate, not a fall-through', async () => {
 
   const zeroProject = fixtures.find(
     (f) =>
-      f.rateOverride === null && f.projectRate === 0 && f.clientRate === 37,
+      f.rateOverride === null &&
+      f.projectRate === 0 &&
+      f.subClientRate === 41 &&
+      f.clientRate === 37,
   );
   assert.ok(
     zeroProject,
@@ -229,14 +259,16 @@ test('0 at a level is a rate, not a fall-through', async () => {
   assert.equal(resolveRate(ctxOf(zeroProject)), 0, 'TS keeps the pro-bono 0');
 });
 
-/** What buildLineItems would bill for these entries, per client. */
-function tsUnbilledByClient(): Map<string | null, number> {
+/** What buildLineItems would bill for these entries, per `keyOf`. */
+function tsTotals(
+  keyOf: (f: Fixture) => string | null,
+): Map<string | null, number> {
   const totals = new Map<string | null, number>();
-  const clients = new Set(fixtures.map((f) => f.clientId));
+  const keys = new Set(fixtures.map(keyOf));
 
-  for (const clientId of clients) {
+  for (const key of keys) {
     const entries: BillableEntry[] = fixtures
-      .filter((f) => f.clientId === clientId)
+      .filter((f) => keyOf(f) === key)
       .map((f) => ({
         id: f.id,
         taskName: 'Work',
@@ -247,13 +279,14 @@ function tsUnbilledByClient(): Map<string | null, number> {
         isBillable: f.isBillable,
         rateOverride: f.rateOverride,
         projectRate: f.projectRate,
+        subClientRate: f.subClientRate,
         clientRate: f.clientRate,
         userDefaultRate,
       }));
 
     const { lineItems } = buildLineItems(entries, { groupingMode: 'project' });
     totals.set(
-      clientId,
+      key,
       Math.round(lineItems.reduce((sum, li) => sum + li.amount, 0) * 100) / 100,
     );
   }
@@ -269,7 +302,8 @@ test('unbilled_by_client totals match buildLineItems', async () => {
       [USER],
     );
     const sql = new Map(rows.map((r) => [r.client_id, Number(r.amount)]));
-    const ts = tsUnbilledByClient();
+    // Per client who pays, its sub-clients' work included.
+    const ts = tsTotals((f) => f.clientId);
 
     for (const [clientId, amount] of ts) {
       assert.equal(
@@ -281,123 +315,29 @@ test('unbilled_by_client totals match buildLineItems', async () => {
   }
 });
 
-/** What buildLineItems would bill for these entries, per project. */
-function tsByProject(): Map<string | null, number> {
-  const totals = new Map<string | null, number>();
-  const projects = new Set(fixtures.map((f) => f.projectId));
-
-  for (const projectId of projects) {
-    const entries: BillableEntry[] = fixtures
-      .filter((f) => f.projectId === projectId)
-      .map((f) => ({
-        id: f.id,
-        taskName: 'Work',
-        projectId: null,
-        projectName: null,
-        startedAt: FROM,
-        durationSeconds: f.durationSeconds,
-        isBillable: f.isBillable,
-        rateOverride: f.rateOverride,
-        projectRate: f.projectRate,
-        clientRate: f.clientRate,
-        userDefaultRate,
-      }));
-
-    const { lineItems } = buildLineItems(entries, { groupingMode: 'project' });
-    totals.set(
-      projectId,
-      Math.round(lineItems.reduce((sum, li) => sum + li.amount, 0) * 100) / 100,
-    );
-  }
-  return totals;
-}
-
-test('revenue_by_project totals match buildLineItems', async () => {
+test('revenue_by_client totals match buildLineItems, per sub-client', async () => {
   for (const defaultRate of LEVELS.default) {
     await seed(defaultRate);
 
     const { rows } = await pool.query(
-      'select project_id, invoiced, unbilled from revenue_by_project($1,$2,$3)',
+      'select client_id, invoiced, unbilled from revenue_by_client($1,$2,$3)',
       [USER, FROM, TO],
     );
-    // Nothing here is invoiced, but the split is summed rather than assumed:
-    // the project tier's money is both columns, whichever side it sits on.
+    // Nothing here is invoiced, but the split is summed rather than assumed.
     const sql = new Map(
-      rows.map((r) => [r.project_id, Number(r.invoiced) + Number(r.unbilled)]),
+      rows.map((r) => [r.client_id, Number(r.invoiced) + Number(r.unbilled)]),
     );
-    const ts = tsByProject();
+    // Keyed by who the work is for, as the rollup is.
+    const ts = tsTotals((f) => f.subClientId ?? f.clientId);
 
-    for (const [projectId, amount] of ts) {
+    for (const [key, amount] of ts) {
       assert.equal(
-        sql.get(projectId) ?? 0,
+        sql.get(key) ?? 0,
         amount,
-        `project ${projectId} at default=${defaultRate}`,
+        `${key} at default=${defaultRate}`,
       );
     }
   }
-});
-
-test('month_revenue matches the TS total across every client', async () => {
-  for (const defaultRate of LEVELS.default) {
-    await seed(defaultRate);
-
-    const { rows } = await pool.query(
-      'select month_revenue($1,$2,$3) as total',
-      [USER, FROM, TO],
-    );
-    const expected =
-      Math.round(
-        [...tsUnbilledByClient().values()].reduce((a, b) => a + b, 0) * 100,
-      ) / 100;
-
-    assert.equal(Number(rows[0].total), expected, `default=${defaultRate}`);
-  }
-});
-
-test('non-billable entries reach neither rollup', async () => {
-  await seed(100);
-
-  const billableOnly = fixtures.filter((f) => f.isBillable);
-  assert.ok(
-    billableOnly.length < fixtures.length,
-    'the matrix contains non-billable entries',
-  );
-
-  const totals = async () => {
-    const revenue = await pool.query('select month_revenue($1,$2,$3) as t', [
-      USER,
-      FROM,
-      TO,
-    ]);
-    const unbilled = await pool.query(
-      'select coalesce(sum(seconds),0) as s from unbilled_by_client($1)',
-      [USER],
-    );
-    return {
-      revenue: Number(revenue.rows[0].t),
-      unbilledSeconds: Number(unbilled.rows[0].s),
-    };
-  };
-
-  const before = await totals();
-
-  // If the filter were missing these would already be counted, and flipping
-  // them would move nothing.
-  await pool.query(
-    'update time_entries set is_billable = true where not is_billable',
-  );
-  const after = await totals();
-
-  assert.notEqual(
-    after.revenue,
-    before.revenue,
-    'month_revenue filters is_billable',
-  );
-  assert.notEqual(
-    after.unbilledSeconds,
-    before.unbilledSeconds,
-    'unbilled_by_client filters is_billable',
-  );
 });
 
 test('a running entry is measured the same in SQL and TypeScript', async () => {

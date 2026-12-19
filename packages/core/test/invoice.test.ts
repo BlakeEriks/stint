@@ -107,6 +107,60 @@ test('grouping by task sums matching entries into one line', () => {
   assert.deepEqual(design.entryIds, ['a', 'b']);
 });
 
+/* Northwind pays; Acme and Zenith are its sub-clients. Acme bills at its
+   own rate, and one of its entries at another. */
+const bySubClient = () =>
+  [
+    entry({ id: 'z', subClientName: 'Zenith', clientRate: 150 }),
+    entry({ id: 'n', clientRate: 150 }),
+    entry({ id: 'a1', subClientName: 'Acme', subClientRate: 165 }),
+    entry({ id: 'a2', subClientName: 'Acme', subClientRate: 165 }),
+    entry({
+      id: 'a3',
+      subClientName: 'Acme',
+      subClientRate: 165,
+      rateOverride: 200,
+    }),
+    entry({ id: 'n2', clientRate: 150, projectId: null, projectName: null }),
+  ].map((e) => ({ ...e, clientName: 'Northwind' }));
+
+test('by sub-client: a line per sub-client and rate, the client’s own time last', () => {
+  const r = buildLineItems(bySubClient(), { groupingMode: 'sub_client' });
+  assert.deepEqual(
+    r.lineItems.map((li) => [
+      li.description,
+      li.quantity,
+      li.unitPrice,
+      li.rateSource,
+      li.entryIds,
+    ]),
+    [
+      ['Acme', 2, 165, 'sub_client', ['a1', 'a2']],
+      ['Acme', 1, 200, 'entry', ['a3']],
+      ['Zenith', 1, 150, 'client', ['z']],
+      ['Northwind', 2, 150, 'client', ['n', 'n2']],
+    ],
+  );
+  assert.equal(
+    r.total,
+    buildLineItems(bySubClient(), { groupingMode: 'project' }).total,
+  );
+});
+
+test('by sub-client: a sub-client named as its client keeps its own line', () => {
+  const r = buildLineItems(
+    [
+      entry({ id: 'a', clientName: 'Northwind' }),
+      entry({ id: 'b', clientName: 'Northwind', subClientName: 'Northwind' }),
+    ],
+    { groupingMode: 'sub_client' },
+  );
+  assert.deepEqual(
+    r.lineItems.map((li) => li.entryIds),
+    [['b'], ['a']],
+  );
+});
+
 /**
  * The important one: collapsing two different rates into a single line would
  * misstate what the client is being charged.

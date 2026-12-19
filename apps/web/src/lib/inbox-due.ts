@@ -20,6 +20,8 @@ import {
   SCHEDULED_CLIENT_COLUMNS,
   type ScheduledClientRow,
   type InvoiceRow as StoredInvoiceRow,
+  SUB_CLIENT_RATE_COLUMNS,
+  type SubClientRateRow,
   toHomeSettings,
   toInvoicePeriod,
   toIssuedPeriod,
@@ -49,6 +51,7 @@ export async function loadDueRows(
     issuedPeriods,
     activeClients,
     projects,
+    subClients,
     uninvoiced,
   ] = await Promise.all([
     db
@@ -91,6 +94,12 @@ export async function loadDueRows(
        embedding to expand. */
     db.from('projects').select(PROJECT_NAME_COLUMNS).eq('user_id', userId),
 
+    // Each sub-client's rate and name, which its work bills at and under.
+    db
+      .from('sub_clients')
+      .select(SUB_CLIENT_RATE_COLUMNS)
+      .eq('user_id', userId),
+
     /* Every uninvoiced, stopped entry, whatever its length. */
     selectAll<UninvoicedEntryRow>(() =>
       db
@@ -109,6 +118,7 @@ export async function loadDueRows(
     issuedPeriods,
     activeClients,
     projects,
+    subClients,
   ])
     if (r.error) throw r.error;
 
@@ -119,6 +129,7 @@ export async function loadDueRows(
     issuedPeriods: (issuedPeriods.data ?? []) as IssuedPeriodRow[],
     activeClients: (activeClients.data ?? []) as ScheduledClientRow[],
     projects: (projects.data ?? []) as ProjectNameRow[],
+    subClients: (subClients.data ?? []) as SubClientRateRow[],
     uninvoiced,
   };
 }
@@ -136,6 +147,7 @@ export function buildDue(
   const { currency } = settings;
   const billTz = billingZone(settings, tz);
   const projectOf = new Map(rows.projects.map((p) => [p.id, p]));
+  const subClientOf = new Map(rows.subClients.map((s) => [s.id, s]));
   return {
     overdueInvoices: buildOverdueInvoices(
       invoiceRows,
@@ -149,7 +161,9 @@ export function buildDue(
     unbilledDue: unbilledDue(
       {
         clients: rows.activeClients.map((c) => toScheduledClient(c, currency)),
-        entries: rows.uninvoiced.map((r) => toUninvoicedEntry(r, projectOf)),
+        entries: rows.uninvoiced.map((r) =>
+          toUninvoicedEntry(r, projectOf, subClientOf),
+        ),
         invoices: [
           ...rows.invoices.map(toInvoicePeriod),
           ...rows.issuedPeriods.map(toIssuedPeriod),
