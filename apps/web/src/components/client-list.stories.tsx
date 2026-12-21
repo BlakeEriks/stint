@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account } from '@/mocks/db';
-import { id, ids } from '@/mocks/fixtures';
+import { id, ids, withSubClients } from '@/mocks/fixtures';
 import {
   desktop,
   expectOpen,
@@ -25,8 +25,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Each client a heading flat on the panel, with its rate and summary
-    line and its actions, its projects beneath at their resolved rates;
-    "No client" last. Nothing is a card. */
+    line and its Edit, its projects beneath at their resolved rates, and
+    its adds at the end of its section; "No client" last, ending with its
+    one add. Nothing is a card. */
 export const Desktop: Story = {
   ...desktop,
   play: async ({ canvasElement }) => {
@@ -41,12 +42,51 @@ export const Desktop: Story = {
     // This screen manages clients; what is owed belongs to reports.
     await expect(group.queryByText(/unbilled/)).toBeNull();
     await expect(group.queryByText(/\d+ projects?/)).toBeNull();
-    const add = group.getByRole('button', {
-      name: 'Project for Northwind Trading',
-    });
+    // Each rate says where it comes from, so it's plain what moving the
+    // client's rate would move.
+    const rate = (project: string) =>
+      page.getByRole('button', { name: new RegExp(`^Edit ${project}`) });
+    await expect(rate('Rush: peak season fixes')).toHaveTextContent(
+      '$195.00/hown rate',
+    );
+    await expect(rate('Warehouse dashboard')).toHaveTextContent(
+      '$150.00/hfrom client',
+    );
+    const meridian = within(
+      page.getByRole('heading', { name: 'Meridian Labs' }).closest('section')!,
+    );
+    await expect(meridian.getByText('$125.00/h · default')).toBeVisible();
     await expect(
-      add.compareDocumentPosition(group.getByText('Warehouse dashboard')),
+      meridian.getByRole('button', { name: /^Edit Data pipeline audit/ }),
+    ).toHaveTextContent('$125.00/hfrom default');
+    // The adds follow the rows and the expenses, in order.
+    const adds = ['Project', 'Sub-client', 'Expense'].map((what) =>
+      group.getByRole('button', { name: `${what} for Northwind Trading` }),
+    );
+    let last: HTMLElement = group.getByText('Figma license, annual');
+    for (const add of adds) {
+      await expect(last.compareDocumentPosition(add)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      last = add;
+    }
+    // The heading keeps only Edit.
+    await expect(
+      within(section.firstElementChild as HTMLElement).getAllByRole('button'),
+    ).toHaveLength(1);
+    const none = within(
+      page.getByRole('heading', { name: 'No client' }).closest('section')!,
+    );
+    await expect(
+      none
+        .getByText('Admin and invoicing')
+        .compareDocumentPosition(
+          none.getByRole('button', { name: 'Project with no client' }),
+        ),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await expect(
+      none.queryByRole('button', { name: /^Sub-client/ }),
+    ).toBeNull();
     await expect(getComputedStyle(section).backgroundColor).toBe(
       'rgba(0, 0, 0, 0)',
     );
@@ -64,6 +104,7 @@ export const Scrolled: Story = {
       db.projects.push({
         id: id(300 + n),
         clientId: ids.northwind,
+        subClientId: null,
         name: `Workstream ${n}`,
         hourlyRate: null,
         isBillableDefault: true,
@@ -264,7 +305,8 @@ export const Failed: Story = {
   },
 };
 
-/** A project is added from its client's heading, with that client chosen. */
+/** A project is added from the end of its client's section, with that
+    client chosen. */
 export const NewProjectForClient: Story = {
   ...desktop,
   play: async ({ canvasElement }) => {
@@ -651,7 +693,8 @@ export const RestoreRefused: Story = {
 
 // ── expenses ───────────────────────────────────────────────────────
 
-/** Recorded from the client's heading (US2 scenario 1): it waits in its group. */
+/** Recorded from the end of the client's section (US2 scenario 1): it waits
+    in its group. */
 export const AddExpense: Story = {
   ...desktop,
   play: async ({ canvasElement }) => {
@@ -781,7 +824,7 @@ export const DeleteExpenseRefused: Story = {
   },
 };
 
-/** No expenses: no Expenses label, only the two buttons. */
+/** No expenses: no Expenses label, only the adds. */
 export const NoExpenses: Story = {
   ...desktop,
   parameters: account((db) => {
@@ -861,5 +904,372 @@ export const Loading: Story = {
     await expect(await region.findByRole('status')).toHaveTextContent(
       'Loading',
     );
+  },
+};
+
+// ── sub-clients ────────────────────────────────────────────────────
+
+const row = (section: ReturnType<typeof within>, name: string) =>
+  section.getByRole('button', { name: new RegExp(`^Edit ${name}`) });
+
+const follows = (a: HTMLElement, b: HTMLElement) =>
+  expect(a.compareDocumentPosition(b)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+/** A band's pip, the first thing in it. */
+const pipOf = (band: HTMLElement) =>
+  band.querySelector('[aria-hidden]') as HTMLElement;
+
+/** Northwind's sub-clients: its own project first, then a band per
+    sub-client with its pip, name and rate, active ones in name order and
+    the archived one last, each over its projects and their add; then the
+    client's expenses, then its adds. All one section. */
+export const SubClients: Story = {
+  ...desktop,
+  parameters: account(withSubClients),
+  play: async ({ canvasElement }) => {
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    const bands = [
+      'Alder Supply',
+      'Cascade Outfitters',
+      'Pinecrest Foods',
+      'Juniper Home',
+    ].map((name) => row(northwind, name));
+    let last = row(northwind, 'Account planning');
+    for (const band of bands) {
+      await follows(last, band);
+      last = band;
+    }
+    const [alder, cascade, pinecrest] = bands as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    await expect(pipOf(cascade)).toHaveStyle({
+      backgroundColor: 'rgb(66, 181, 154)',
+    });
+    await expect(alder).toHaveTextContent('$150.00/h · from client');
+    // Its projects hang beneath it, ending with their add.
+    await follows(cascade, row(northwind, 'Returns portal'));
+    await follows(cascade, row(northwind, 'Warehouse dashboard'));
+    const add = northwind.getByRole('button', {
+      name: 'Project for Cascade Outfitters',
+    });
+    await follows(row(northwind, 'Warehouse dashboard'), add);
+    await follows(add, pinecrest);
+    // The client's expenses follow its sub-clients, and its adds end it.
+    const expenses = northwind.getByText('Expenses');
+    await follows(last, expenses);
+    await follows(
+      expenses,
+      northwind.getByRole('button', {
+        name: 'Sub-client for Northwind Trading',
+      }),
+    );
+    await expect(cascade.closest('section')).toBe(alder.closest('section'));
+  },
+};
+
+/** A client with one sub-client keeps its own projects as plain rows
+    above the band. */
+export const OneSubClient: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    withSubClients(db);
+    const northwind = db.clients.find((c) => c.id === ids.northwind)!;
+    northwind.subClients = northwind.subClients.filter(
+      (s) => s.id === ids.cascade,
+    );
+    db.projects.find((p) => p.id === ids.rush)!.subClientId = null;
+    db.projects = db.projects.filter(
+      (p) => p.subClientId !== ids.alder && p.subClientId !== ids.pinecrest,
+    );
+  }),
+  play: async ({ canvasElement }) => {
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    const band = row(northwind, 'Cascade Outfitters');
+    await follows(row(northwind, 'Rush: peak season fixes'), band);
+    await follows(band, row(northwind, 'Warehouse dashboard'));
+  },
+};
+
+/** A sub-client with no projects says so under its band, with the add. */
+export const SubClientNoProjects: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    withSubClients(db);
+    db.projects = db.projects.filter((p) => p.subClientId !== ids.alder);
+  }),
+  play: async ({ canvasElement }) => {
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    const empty = northwind.getByText('No projects yet.');
+    await follows(row(northwind, 'Alder Supply'), empty);
+    await follows(
+      empty,
+      northwind.getByRole('button', { name: 'Project for Alder Supply' }),
+    );
+  },
+};
+
+const archivedWithProject = account((db) => {
+  withSubClients(db);
+  db.projects.find((p) => p.id === ids.labels)!.subClientId = ids.juniper;
+});
+
+/** An archived sub-client is its band alone, with an Archived badge and
+    Restore: its projects and their add wait until it is back. */
+export const ArchivedSubClient: Story = {
+  ...desktop,
+  parameters: archivedWithProject,
+  play: async ({ canvasElement }) => {
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    const band = row(northwind, 'Juniper Home');
+    await expect(band).toHaveTextContent('Archived');
+    await expect(band).not.toHaveTextContent('/h');
+    await expect(
+      northwind.getByRole('button', { name: 'Restore Juniper Home' }),
+    ).toBeVisible();
+    await expect(northwind.queryByText('Label printing')).toBeNull();
+    await expect(
+      northwind.queryByRole('button', { name: 'Project for Juniper Home' }),
+    ).toBeNull();
+  },
+};
+
+/** Restore on the band brings it back on the press, before the server
+    answers: the badge goes, and its projects and their add return. */
+export const RestoreSubClient: Story = {
+  ...desktop,
+  parameters: { ...archivedWithProject, ...stalled('updateSubClient') },
+  play: async ({ canvasElement }) => {
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    await userEvent.click(
+      northwind.getByRole('button', { name: 'Restore Juniper Home' }),
+    );
+    const band = row(northwind, 'Juniper Home');
+    await waitFor(() => expect(band).not.toHaveTextContent('Archived'));
+    await expect(row(northwind, 'Label printing')).toBeVisible();
+    await expect(
+      northwind.getByRole('button', { name: 'Project for Juniper Home' }),
+    ).toBeVisible();
+  },
+};
+
+const newSubClient = async (canvasElement: HTMLElement) => {
+  const page = within(canvasElement.ownerDocument.body);
+  await userEvent.click(
+    await page.findByRole('button', {
+      name: 'Sub-client for Northwind Trading',
+    }),
+  );
+  return within(await page.findByRole('dialog', { name: 'New sub-client' }));
+};
+
+/** A sub-client is added from the end of its client's section (US1
+    scenario 1). The dialog names who pays, opens on the first color the
+    client doesn't use with the client's own faded, and saving lists the
+    sub-client under that client. */
+export const NewSubClient: Story = {
+  ...desktop,
+  play: async ({ canvasElement }) => {
+    const dialog = await newSubClient(canvasElement);
+    await expect(
+      dialog.getByText(
+        'Northwind Trading pays. A sub-client is who the work is for.',
+      ),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText("Blank bills at Northwind Trading's $150.00."),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: '#DA8188' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      dialog.getByRole('button', { name: '#6EA1E2, in use' }),
+    ).toBeVisible();
+    // Nothing to archive yet.
+    await expect(dialog.queryByRole('button', { name: 'Archive' })).toBeNull();
+    const add = dialog.getByRole('button', { name: 'Add sub-client' });
+    await userEvent.click(add);
+    await expect(dialog.getByText('Name the sub-client.')).toBeVisible();
+    await userEvent.type(dialog.getByLabelText(/Name/), 'Cascade Outfitters');
+    await userEvent.click(add);
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    const band = await northwind.findByRole('button', {
+      name: /^Edit Cascade Outfitters/,
+    });
+    await expect(pipOf(band)).toHaveStyle({
+      backgroundColor: 'rgb(218, 129, 136)',
+    });
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole('dialog'),
+    ).toBeNull();
+  },
+};
+
+/** With siblings, the form opens on the first color neither the client nor
+    any of them uses, archived ones included, and fades each one in use. */
+export const NewSubClientColorsUsed: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    withSubClients(db);
+    for (const c of db.clients)
+      for (const s of c.subClients) if (s.id === ids.alder) s.color = '#DA8188';
+  }),
+  play: async ({ canvasElement }) => {
+    const dialog = await newSubClient(canvasElement);
+    await expect(
+      dialog.getByRole('button', { name: '#B49D46' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    for (const used of ['#DA8188', '#D38B59', '#42B59A', '#6EA1E2', '#C984BA'])
+      await expect(
+        dialog.getByRole('button', { name: `${used}, in use` }),
+      ).toHaveAttribute('aria-pressed', 'false');
+  },
+};
+
+/** The band is its Edit: the dialog renames it, and its footer archives it
+    on the press. */
+export const EditSubClient: Story = {
+  ...desktop,
+  parameters: account(withSubClients),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    const edit = async (name: string) => {
+      await userEvent.click(row(northwind, name));
+      return within(
+        await page.findByRole('dialog', { name: 'Edit sub-client' }),
+      );
+    };
+    let dialog = await edit('Alder Supply');
+    const name = dialog.getByLabelText(/Name/);
+    await expect(name).toHaveValue('Alder Supply');
+    // Its own color isn't one in use.
+    await expect(
+      dialog.getByRole('button', { name: '#35AFC9' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Alder Supply Co');
+    await saveDialog(page, dialog);
+    await expect(
+      await northwind.findByRole('button', { name: /^Edit Alder Supply Co/ }),
+    ).toBeVisible();
+    dialog = await edit('Alder Supply Co');
+    await userEvent.click(dialog.getByRole('button', { name: 'Archive' }));
+    await expect(
+      await northwind.findByRole('button', { name: 'Restore Alder Supply Co' }),
+    ).toBeVisible();
+    await expect(northwind.queryByText('Label printing')).toBeNull();
+  },
+};
+
+/** A project moves by its Client field (US1 scenario 6), which lists each
+    client's active sub-clients beneath it. Picked, the field reads the
+    sub-client then the client, the rate's hint names the sub-client, and
+    the saved row sits under that band at its rate. */
+export const MoveProjectUnderSubClient: Story = {
+  ...desktop,
+  parameters: { ...account(withSubClients), ...menuOpen },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    await userEvent.click(row(northwind, 'Account planning'));
+    const dialog = within(await page.findByRole('dialog'));
+    const field = dialog.getByRole('button', { name: 'Client' });
+    await waitFor(() => expect(field).toHaveTextContent('Northwind Trading'));
+    await expect(
+      dialog.getByText("Defaults to the client's rate."),
+    ).toBeVisible();
+    await userEvent.click(field);
+    const choices = (await page.findAllByRole('menuitemradio')).map(
+      (item) => item.textContent,
+    );
+    await expect(choices).toEqual([
+      'No client — internal work',
+      'Byrne Studio',
+      'Meridian Labs',
+      'Northwind Trading',
+      'Alder Supply',
+      'Cascade Outfitters',
+      'Pinecrest Foods',
+    ]);
+    await userEvent.click(
+      page.getByRole('menuitemradio', { name: 'Pinecrest Foods' }),
+    );
+    await waitFor(() => expect(page.queryByRole('menu')).toBeNull());
+    await expect(field).toHaveTextContent(
+      'Pinecrest Foods · Northwind Trading',
+    );
+    await expect(
+      dialog.getByText("Defaults to the sub-client's rate."),
+    ).toBeVisible();
+    await saveDialog(page, dialog);
+    const moved = row(northwind, 'Account planning');
+    await follows(row(northwind, 'Pinecrest Foods'), moved);
+    await expect(moved).toHaveTextContent('$165.00/h');
+    await expect(moved).toHaveTextContent('from sub-client');
+  },
+};
+
+/** A sub-client with no color shows its client's (US1 scenario 5). */
+export const SubClientNoColor: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    withSubClients(db);
+    for (const c of db.clients)
+      for (const s of c.subClients) if (s.id === ids.cascade) s.color = null;
+  }),
+  play: async ({ canvasElement }) => {
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    await expect(pipOf(row(northwind, 'Cascade Outfitters'))).toHaveStyle({
+      backgroundColor: 'rgb(110, 161, 226)',
+    });
+  },
+};
+
+/** A sub-client's own rate shows on its band, and its projects bill at it
+    unless they set their own (US3 scenarios 1 to 3); one with no rate says
+    whose it bills at. */
+export const SubClientRate: Story = {
+  ...desktop,
+  parameters: account(withSubClients),
+  play: async ({ canvasElement }) => {
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    const pinecrest = row(northwind, 'Pinecrest Foods');
+    await expect(pinecrest).toHaveTextContent('$165.00/h');
+    await expect(pinecrest).not.toHaveTextContent('from client');
+    const inherits = row(northwind, 'Order tracking');
+    await expect(inherits).toHaveTextContent('$165.00/h');
+    await expect(inherits).toHaveTextContent('from sub-client');
+    const own = row(northwind, 'Rush: peak season fixes');
+    await expect(own).toHaveTextContent('$195.00/h');
+    await expect(own).toHaveTextContent('own rate');
+    await expect(row(northwind, 'Cascade Outfitters')).toHaveTextContent(
+      '$150.00/h · from client',
+    );
+    await expect(row(northwind, 'Returns portal')).toHaveTextContent(
+      'from client',
+    );
+  },
+};
+
+/** A rate of 0 is a rate (US3 scenario 4): the band and its projects show
+    it, and nothing falls back to the client's. */
+export const SubClientRateZero: Story = {
+  ...desktop,
+  parameters: account((db) => {
+    withSubClients(db);
+    for (const c of db.clients)
+      for (const s of c.subClients)
+        if (s.id === ids.pinecrest) s.hourlyRate = 0;
+  }),
+  play: async ({ canvasElement }) => {
+    const northwind = await group(canvasElement, 'Northwind Trading');
+    await expect(row(northwind, 'Pinecrest Foods')).toHaveTextContent(
+      '$0.00/h',
+    );
+    const project = row(northwind, 'Order tracking');
+    await expect(project).toHaveTextContent('$0.00/h');
+    await expect(project).toHaveTextContent('from sub-client');
   },
 };

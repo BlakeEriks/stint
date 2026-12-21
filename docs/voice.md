@@ -70,6 +70,7 @@ One name for each thing, on every client.
 | Entry | A stretch of tracked time | time log, session |
 | Task | What an entry was spent on | description, activity |
 | Client | Who pays for the work | customer |
+| Sub-client | Who the work is for, under the client who pays | agency, end client |
 | Project | A client's body of work | job, engagement |
 | Rate | The hourly charge; the **default rate** applies where a client has none | price, billing rate |
 | Expense | A cost the client reimburses | charge, reimbursement |

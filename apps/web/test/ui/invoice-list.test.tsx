@@ -58,7 +58,9 @@ function serve(invoices: Invoice[], status = 200) {
       }
       if (path.startsWith('/clients')) {
         return new Response(
-          JSON.stringify({ clients: [{ id: 'c1', name: 'Northwind' }] }),
+          JSON.stringify({
+            clients: [{ id: 'c1', name: 'Northwind', subClients: [] }],
+          }),
           { status: 200 },
         );
       }
@@ -93,7 +95,9 @@ function answerWith(
       }
       if (path.startsWith('/clients'))
         return new Response(
-          JSON.stringify({ clients: [{ id: 'c1', name: 'Northwind' }] }),
+          JSON.stringify({
+            clients: [{ id: 'c1', name: 'Northwind', subClients: [] }],
+          }),
         );
       const one = path.match(/^\/invoices\/(i\d)/)?.[1];
       if (one) {

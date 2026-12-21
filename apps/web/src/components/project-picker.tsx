@@ -15,8 +15,8 @@ import { TriggerChevron, triggerClass } from './field';
 import { Swatch } from './swatch';
 import type { Project } from '@/lib/client/api';
 import {
-  useClients,
   useProject,
+  useProjectClients,
   useProjectColors,
 } from '@/lib/client/use-project-colors';
 import { Check, ChevronDown, Plus } from 'lucide-react';
@@ -41,8 +41,8 @@ function Tick({ on }: { on: boolean }) {
  *
  * A native `<select>` cannot show the color swatch, and the swatch is how
  * work is recognized at a glance everywhere else in the app. The color is
- * the CLIENT's — projects under one client share it, so the swatch answers
- * "whose work is this?" and the name answers "which piece?".
+ * the sub-client's, else the CLIENT's — projects under one share it, so the
+ * swatch answers "whose work is this?" and the name answers "which piece?".
  *
  * Radix supplies what the previous hand-rolled listbox did not: arrow-key
  * navigation, typeahead, focus return to the trigger on close, and correct
@@ -84,9 +84,6 @@ export function ProjectPicker({
   const [creating, setCreating] = useState(false);
   const selected = useSelected(projects, value);
   const colors = useProjectColors();
-  /* The same two queries the swatch already resolves through, so naming the
-     client costs no fetch. */
-  const clients = useClients();
 
   return (
     <>
@@ -151,11 +148,7 @@ export function ProjectPicker({
             className={triggerClass}
           >
             {selected ? (
-              <Row
-                project={selected}
-                color={colors.get(selected.id)}
-                clients={clients}
-              />
+              <Row project={selected} />
             ) : (
               <span className="truncate text-subtle">No project</span>
             )}
@@ -192,7 +185,7 @@ export function ProjectPicker({
 
             {projects.map((p) => (
               <DropdownMenuRadioItem key={p.id} value={p.id} className={ROW}>
-                <Row project={p} color={colors.get(p.id)} clients={clients} />
+                <Row project={p} />
                 <Tick on={value === p.id} />
               </DropdownMenuRadioItem>
             ))}
@@ -267,27 +260,20 @@ function useSelected(projects: Project[], value: string | null) {
  * One project, however it is being shown — a menu row or the field trigger's
  * current value.
  *
- * The client is muted so the project stays the thing being chosen; it answers
- * "whose work?" for two projects that read alike apart from their client.
+ * Who the work is for — the project's sub-client, else its client — is muted
+ * so the project stays the thing being chosen; it answers "whose work?" for
+ * two projects that read alike apart from it.
  *
  * **Internal work gets no client text at all.** The absence IS the answer, the
  * same reason its swatch resolves to `INTERNAL_SWATCH` rather than a shared
  * gray — a placeholder there would name something that does not exist.
  */
-function Row({
-  project,
-  color,
-  clients,
-}: {
-  project: Project;
-  color?: string | null;
-  clients: Map<string, { name: string }>;
-}) {
-  const client = project.clientId ? clients.get(project.clientId) : undefined;
+function Row({ project }: { project: Project }) {
+  const client = useProjectClients().clientByProject.get(project.id);
 
   return (
     <>
-      <Swatch color={color} />
+      <Swatch color={client?.color} />
       {/* The name is what is being picked, so it takes the room and is the
           last thing to truncate; the client is context and gives way first.
           Two `truncate` siblings with no basis split the row evenly, which

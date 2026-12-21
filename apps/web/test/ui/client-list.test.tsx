@@ -32,6 +32,7 @@ function client(over: Partial<ClientWithScale> = {}): ClientWithScale {
     hourlyRate: 150,
     color: null,
     archivedAt: null,
+    subClients: [],
     projectCount: 0,
     unbilledAmount: 0,
     ...over,
@@ -101,21 +102,6 @@ afterEach(() => {
 });
 
 describe('ClientList', () => {
-  it('groups projects by client so identically-named projects can be told apart', async () => {
-    serve(
-      [NORTHWIND, BYRNE],
-      [
-        project({ id: 'p1', name: 'Website redesign', clientId: 'c1' }),
-        project({ id: 'p2', name: 'Website redesign', clientId: 'c2' }),
-      ],
-    );
-    render(<ClientList />, { wrapper });
-
-    await waitFor(() => expect(headings()).toContain('Northwind'));
-    expect(headings()).toContain('Byrne Studio');
-    expect(screen.getAllByText('Website redesign')).toHaveLength(2);
-  });
-
   it('reaches a project with no client, or whose client cannot be resolved, under No client', async () => {
     serve(
       [NORTHWIND],
@@ -133,30 +119,6 @@ describe('ClientList', () => {
     expect(screen.getByText('Stint itself')).toBeInTheDocument();
     expect(screen.getByText('Orphaned work')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'No client' })).toBeNull();
-  });
-
-  describe('the group', () => {
-    it('gives the client and each project its resolved rate and where that rate comes from', async () => {
-      serve(
-        [NORTHWIND, BYRNE],
-        [
-          project({ id: 'p1', clientId: 'c1', name: 'Rush', hourlyRate: 195 }),
-          project({ id: 'p2', clientId: 'c1', name: 'Warehouse' }),
-          project({ id: 'p3', clientId: 'c2', name: 'Brand' }),
-        ],
-      );
-      render(<ClientList />, { wrapper });
-
-      /* A bare figure hides whether changing the client's rate would move
-         it. Money keeps its cents, as it does everywhere. */
-      await waitFor(() =>
-        expect(screen.getByText('own rate')).toBeInTheDocument(),
-      );
-      expect(screen.getByText('$195.00/h')).toBeInTheDocument();
-      expect(screen.getByText('from client')).toBeInTheDocument();
-      expect(screen.getByText('from default')).toBeInTheDocument();
-      expect(screen.getByText(/\$125\.00\/h · default/)).toBeInTheDocument();
-    });
   });
 
   it('shows a new project under its client before the server answers', async () => {

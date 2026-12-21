@@ -17,9 +17,16 @@ import {
 /**
  * `summary` is one line of the user's own text for all the time, split only
  * by rate, so accounts payable reads a total rather than a breakdown. A rate's
- * line may carry its own text instead.
+ * line may carry its own text instead. `sub_client` is one line per
+ * sub-client and rate, with the client's direct time under the client's name.
  */
-export type GroupingMode = 'summary' | 'entry' | 'task' | 'project' | 'day';
+export type GroupingMode =
+  | 'summary'
+  | 'entry'
+  | 'task'
+  | 'project'
+  | 'sub_client'
+  | 'day';
 
 export interface BillableEntry {
   id: string;
@@ -31,6 +38,11 @@ export interface BillableEntry {
   isBillable: boolean;
   rateOverride: number | null;
   projectRate: number | null;
+  /** The project's sub-client; null or absent directly under the client. */
+  subClientName?: string | null;
+  subClientRate?: number | null;
+  /** The invoiced client, which names the `sub_client` line for direct time. */
+  clientName?: string | null;
   clientRate: number | null;
   userDefaultRate: number | null;
 }
@@ -128,6 +140,9 @@ export interface SummaryText {
   text: string;
 }
 
+/** The key prefix of a `sub_client` line for time directly under the client. */
+const DIRECT = '\0direct\0';
+
 function describe(
   entry: BillableEntry,
   mode: GroupingMode,
@@ -144,6 +159,8 @@ function describe(
       return entry.taskName || 'Untitled';
     case 'project':
       return entry.projectName ?? 'Unassigned';
+    case 'sub_client':
+      return entry.subClientName ?? entry.clientName ?? 'Unassigned';
     case 'day':
       return localDateKey(new Date(entry.startedAt), tz);
   }
@@ -165,6 +182,9 @@ function groupKey(
   summaryTexts: SummaryText[],
 ): string {
   if (mode === 'entry') return entry.id;
+  // A sub-client sharing its client's name still gets its own line.
+  if (mode === 'sub_client' && entry.subClientName == null)
+    return `${DIRECT}${rate}`;
   return `${describe(entry, mode, tz, rate, summaryText, summaryTexts)}\0${rate}`;
 }
 
@@ -210,6 +230,7 @@ export function buildLineItems(
     const ctx = {
       entryRateOverride: entry.rateOverride,
       projectRate: entry.projectRate,
+      subClientRate: entry.subClientRate,
       clientRate: entry.clientRate,
       userDefaultRate: entry.userDefaultRate,
     };
@@ -253,6 +274,7 @@ export function buildLineItems(
     const quantityHundredths = hundredthsByKey.get(key) ?? 0;
     return {
       ...li,
+      direct: key.startsWith(DIRECT),
       quantity: quantityHundredths / 100,
       amount: priced(quantityHundredths, li.unitPrice),
     };
@@ -265,9 +287,12 @@ export function buildLineItems(
   if (mode === 'summary') {
     timeLines.sort((a, b) => a.unitPrice - b.unitPrice);
   } else if (mode !== 'entry') {
+    // By sub-client, the client's own time closes the list.
     timeLines.sort(
       (a, b) =>
-        a.description.localeCompare(b.description) || a.unitPrice - b.unitPrice,
+        Number(a.direct) - Number(b.direct) ||
+        a.description.localeCompare(b.description) ||
+        a.unitPrice - b.unitPrice,
     );
   }
 
@@ -284,7 +309,10 @@ export function buildLineItems(
     entryIds: [],
   }));
 
-  const serviceLines = [...timeLines, ...manualLines];
+  const serviceLines = [
+    ...timeLines.map(({ direct: _, ...line }) => line),
+    ...manualLines,
+  ];
 
   /* Expenses go after every service line, oldest first, in a section of
      their own: a reimbursement is a pass-through, not work, so it is

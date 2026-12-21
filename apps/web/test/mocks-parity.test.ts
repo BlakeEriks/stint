@@ -24,7 +24,7 @@ import {
   summary,
   taskNames,
 } from '../src/mocks/derive.ts';
-import { id, ids, typedDue } from '../src/mocks/fixtures.ts';
+import { id, ids, typedDue, withSubClients } from '../src/mocks/fixtures.ts';
 import {
   billingScheduleColumns,
   CLIENT_FIELDS,
@@ -64,6 +64,7 @@ beforeEach(async () => {
     'delete from time_entries where user_id = $1',
     'delete from invoices where user_id = $1',
     'delete from projects where user_id = $1',
+    'delete from sub_clients where user_id = $1',
     'delete from clients where user_id = $1',
     'delete from payment_profiles where user_id = $1',
   ])
@@ -108,14 +109,24 @@ async function write(db: Db) {
       id: c.id,
       archived_at: c.archivedAt,
     });
+  for (const s of db.clients.flatMap((c) => c.subClients ?? []))
+    await insert('sub_clients', {
+      id: s.id,
+      client_id: s.clientId,
+      name: s.name,
+      hourly_rate: s.hourlyRate,
+      color: s.color,
+      archived_at: s.archivedAt,
+    });
   for (const p of db.projects)
     await pool.query(
-      `insert into projects (id,user_id,client_id,name,hourly_rate,is_billable_default,archived_at)
-       values ($1,$2,$3,$4,$5,$6,$7)`,
+      `insert into projects (id,user_id,client_id,sub_client_id,name,hourly_rate,is_billable_default,archived_at)
+       values ($1,$2,$3,$4,$5,$6,$7,$8)`,
       [
         p.id,
         USER,
         p.clientId,
+        p.subClientId,
         p.name,
         p.hourlyRate,
         p.isBillableDefault,
@@ -237,12 +248,19 @@ const get = async (route: string, url: string) => {
   return wire(await res.json());
 };
 
-const scenarios: Scenario[] = ['seeded', 'running', 'empty'];
+// The seed has no sub-clients; the last case moves Northwind's work under some.
+const scenarios: [name: string, Scenario, subClients?: boolean][] = [
+  ['seeded', 'seeded'],
+  ['running', 'running'],
+  ['empty', 'empty'],
+  ['sub-clients', 'seeded', true],
+];
 
-for (const scenario of scenarios)
-  test(`the fake API agrees with the routes: ${scenario}`, async () => {
+for (const [name, scenario, subClients] of scenarios)
+  test(`the fake API agrees with the routes: ${name}`, async () => {
     resetDb(new Date(NOW), scenario);
     const db = getDb();
+    if (subClients) withSubClients(db);
     await write(db);
     const tz = encodeURIComponent(ZONE);
 
@@ -298,6 +316,7 @@ for (const scenario of scenarios)
     );
     for (const grouping of [
       { groupingMode: 'task' as const },
+      { groupingMode: 'sub_client' as const },
       { groupingMode: 'summary' as const, summaryText: 'Consulting services' },
     ]) {
       const body = {

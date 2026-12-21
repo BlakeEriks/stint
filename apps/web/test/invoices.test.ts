@@ -43,6 +43,7 @@ beforeEach(async () => {
   await pool.query('delete from time_entries');
   await pool.query('delete from invoices');
   await pool.query('delete from projects');
+  await pool.query('delete from sub_clients');
   await pool.query('update clients set payment_profile_id = null');
   await pool.query('delete from payment_profiles');
   await pool.query('delete from clients');
@@ -3353,6 +3354,125 @@ async function footprint() {
   );
   return rows[0];
 }
+
+// ── sub-clients ───────────────────────────────────────────────────
+const SUB_CLIENT = 'cc000000-0000-4000-8000-0000000000a1';
+const SUB_PROJECT = 'bb000000-0000-4000-8000-0000000000a1';
+
+/** Acme under Northwind at its own $165, with a project. */
+async function seedSubClient() {
+  await pool.query(
+    `insert into sub_clients (id,user_id,client_id,name,hourly_rate)
+     values ($1,$2,$3,'Acme',165)`,
+    [SUB_CLIENT, USER, CLIENT],
+  );
+  await pool.query(
+    `insert into projects (id,user_id,client_id,sub_client_id,name)
+     values ($1,$2,$3,$4,'Storefront')`,
+    [SUB_PROJECT, USER, CLIENT, SUB_CLIENT],
+  );
+}
+
+const moveProject = async (subClientId: string | null) => {
+  const { PATCH } = await import('../src/app/api/v1/projects/[id]/route.ts');
+  const res = await PATCH(req('/projects/x', { subClientId }, 'PATCH'), {
+    params: Promise.resolve({ id: PROJECT }),
+  });
+  assert.equal(res.status, 200);
+};
+
+test("an invoice for a client bills its sub-clients' time and its own, by sub-client when asked, frozen at send", async () => {
+  const r = await live();
+  const { POST: preview } = await import(
+    '../src/app/api/v1/invoices/preview/route.ts'
+  );
+  await seedSubClient();
+  await seedEntry({ id: D(1), hours: 2 });
+  await seedEntry({ id: D(2), start: '2026-09-11T09:00:00Z' });
+  await seedEntry({ id: D(3), start: '2026-09-12T09:00:00Z' });
+  await seedEntry({
+    id: D(4),
+    start: '2026-09-13T09:00:00Z',
+    rateOverride: 200,
+  });
+  await pool.query(
+    'update time_entries set project_id = $1 where id = any($2)',
+    [SUB_PROJECT, [D(2), D(3), D(4)]],
+  );
+  const lines = (body: { lineItems: any[] }) =>
+    body.lineItems.map((li) => [
+      li.description,
+      li.quantity,
+      li.unitPrice,
+      li.rateSource,
+    ]);
+  const bySubClient = [
+    ['Acme', 2, 165, 'sub_client'],
+    ['Acme', 1, 200, 'entry'],
+    ['Northwind', 2, 150, 'client'],
+  ];
+  const body = { clientId: CLIENT, ...PERIOD, groupingMode: 'sub_client' };
+
+  const previewed = await json(await preview(req('/invoices/preview', body)));
+  assert.equal(previewed.status, 200, JSON.stringify(previewed.body));
+  assert.deepEqual(lines(previewed.body), bySubClient);
+  assert.equal(previewed.body.total, 830);
+
+  const inv = await json(await r.create(req('/invoices', body)));
+  assert.equal(inv.status, 201, JSON.stringify(inv.body));
+  assert.equal(inv.body.groupingMode, 'sub_client');
+  await send(inv.body.id);
+  const sent = await json(
+    await r.detail(req('/invoices/x?tz=UTC'), at(inv.body.id)),
+  );
+
+  // Renamed, re-rated and moved after the send: the invoice holds its own.
+  await pool.query(
+    `update sub_clients set name = 'Renamed', hourly_rate = 1 where id = $1`,
+    [SUB_CLIENT],
+  );
+  await moveProject(SUB_CLIENT);
+  const frozen = await json(
+    await r.detail(req('/invoices/x?tz=UTC'), at(inv.body.id)),
+  );
+  assert.deepEqual(
+    frozen.body.lineItems.map((li: any) => [
+      li.description,
+      li.quantity,
+      li.unitPrice,
+    ]),
+    bySubClient.map((l) => l.slice(0, 3)),
+  );
+  assert.deepEqual(frozen.body.lineItems, sent.body.lineItems);
+  assert.equal(frozen.body.total, 830);
+  assert.equal(frozen.body.billTo.name, 'Northwind');
+});
+
+test("moving a held project under its client's sub-client and back keeps its entries in the draft", async () => {
+  const r = await live();
+  await seedSubClient();
+  await seedEntry({ id: D(1), hours: 2 });
+  const inv = await json(
+    await r.create(req('/invoices', { clientId: CLIENT, ...PERIOD })),
+  );
+  const draft = async () => {
+    const { rows } = await pool.query(
+      'select draft_id from time_entries where id = $1',
+      [D(1)],
+    );
+    const got = await json(
+      await r.detail(req('/invoices/x?tz=UTC'), at(inv.body.id)),
+    );
+    return [rows[0].draft_id, got.body.total];
+  };
+  assert.deepEqual(await draft(), [inv.body.id, 300]);
+
+  // Priced on read, so its time takes the sub-client's rate.
+  await moveProject(SUB_CLIENT);
+  assert.deepEqual(await draft(), [inv.body.id, 330]);
+  await moveProject(null);
+  assert.deepEqual(await draft(), [inv.body.id, 300]);
+});
 
 test('a draft holds what it was built with; later work is offered until added', async () => {
   const r = await live();

@@ -23,6 +23,7 @@ export const GroupingMode = z.enum([
   'entry',
   'task',
   'project',
+  'sub_client',
   'day',
 ]);
 
@@ -123,6 +124,7 @@ export const ComputedLineItem = InvoiceLineItem.extend({
   rateSource: z.enum([
     'entry',
     'project',
+    'sub_client',
     'client',
     'default',
     'none',

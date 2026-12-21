@@ -8,7 +8,7 @@ import { keys } from '@stint/client';
 /**
  * The swatch for internal work, which has no CLIENT and therefore no color.
  *
- * Gray is not a client's color and never becomes one — it is what a swatch
+ * Gray is not a client's or a sub-client's color and never becomes one — it is what a swatch
  * draws when there is no color to draw, so internal work stays legible in a
  * row or a graph beside the clients rather than vanishing from it. One
  * constant, because the same gray in three components diverges the moment one
@@ -21,8 +21,12 @@ import { keys } from '@stint/client';
  */
 export const INTERNAL_SWATCH = 'var(--color-subtle)';
 
+/** Who a project's work is for: the name and color shown beside it. */
+type Shown = { id: string; name: string; color: string | null };
+
 /**
- * Resolves each project to its CLIENT's color.
+ * Resolves each project to the color of who its work is for: its
+ * sub-client's when it sits under one that has a color, else its client's.
  *
  * Internal work (`clientId === null`) resolves to `null`: the absence is the
  * answer, and `INTERNAL_SWATCH` is what renders it.
@@ -33,26 +37,24 @@ export function useProjectColors(): Map<string, string | null> {
 }
 
 /**
- * The same resolution, plus the client each project belongs to, for a legend
- * that groups by client: two projects for one client are one entry with one
+ * The same resolution, plus who each project's work is for, for a legend
+ * that groups by them: two projects for one client are one entry with one
  * swatch. Both come out of the same two queries, so this is one hook rather
  * than a second set of fetches that could disagree with the colors already
  * painted.
  *
- * **Archived clients and projects are included.** Work billed to a finished
- * engagement is still in the history, and dropping its color would silently
- * move those hours into the unnamed band.
+ * **Archived clients, sub-clients and projects are included.** Work billed
+ * to a finished engagement is still in the history, and dropping its color
+ * would silently move those hours into the unnamed band.
  *
  * **So are clients with no color.** A client is a client whether or not it
  * has a hue; leaving it out would file its work under internal.
  */
 export function useProjectClients(): {
   colorByProject: Map<string, string | null>;
-  /** Project id -> its client, absent for internal work. */
-  clientByProject: Map<
-    string,
-    { id: string; name: string; color: string | null }
-  >;
+  /** Project id -> its sub-client, else its client; absent for internal
+   *  work. */
+  clientByProject: Map<string, Shown>;
 } {
   const projects = useAllProjects();
   const byId = useClients();
@@ -62,15 +64,16 @@ export function useProjectClients(): {
      all of them for colors that did not change. */
   return useMemo(() => {
     const colorByProject = new Map<string, string | null>();
-    const clientByProject = new Map<
-      string,
-      { id: string; name: string; color: string | null }
-    >();
+    const clientByProject = new Map<string, Shown>();
 
     for (const p of projects.data?.projects ?? []) {
-      const client = p.clientId ? byId.get(p.clientId) : undefined;
-      colorByProject.set(p.id, client?.color ?? null);
-      if (client) clientByProject.set(p.id, client);
+      /* The one rule: a project under a sub-client shows the sub-client. A
+         sub-client the list doesn't hold falls back to the client. */
+      const shown =
+        (p.subClientId ? byId.get(p.subClientId) : undefined) ??
+        (p.clientId ? byId.get(p.clientId) : undefined);
+      colorByProject.set(p.id, shown?.color ?? null);
+      if (shown) clientByProject.set(p.id, shown);
     }
 
     return { colorByProject, clientByProject };
@@ -78,29 +81,27 @@ export function useProjectClients(): {
 }
 
 /**
- * Every client by id, for a surface whose figures already come keyed by
- * client rather than by project — the home screen's rollups do.
+ * Every client by id, and every sub-client by its own, for a surface whose
+ * figures already come keyed by who the work is for rather than by project —
+ * the home screen's rollups do. A sub-client with no color holds its
+ * client's, so a lookup never needs the client too.
  *
  * The same query as the project resolution above, so one component asking for
  * both gets one fetch and one set of hues. Archived included, for the reason
  * given there.
  */
-export function useClients(): Map<
-  string,
-  { id: string; name: string; color: string | null }
-> {
+export function useClients(): Map<string, Shown> {
   const clients = useClientsQuery();
 
-  return useMemo(
-    () =>
-      new Map(
-        (clients.data?.clients ?? []).map((c) => [
-          c.id,
-          { id: c.id, name: c.name, color: c.color },
-        ]),
-      ),
-    [clients.data],
-  );
+  return useMemo(() => {
+    const byId = new Map<string, Shown>();
+    for (const c of clients.data?.clients ?? []) {
+      byId.set(c.id, { id: c.id, name: c.name, color: c.color });
+      for (const s of c.subClients)
+        byId.set(s.id, { id: s.id, name: s.name, color: s.color ?? c.color });
+    }
+    return byId;
+  }, [clients.data]);
 }
 
 /** The query behind `useClients`, for a region that gates on it. */

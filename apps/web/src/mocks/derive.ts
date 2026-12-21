@@ -87,9 +87,20 @@ function overlapSpans(db: Db, entries: TimeEntry[]) {
 const secondsOf = (db: Db, e: TimeEntry) =>
   e.durationSeconds ?? entrySeconds(e.startedAt, db.now);
 
-/** Every project's client, as the routes read it for `dayByClient`. */
+/** Who every project's work is for, as the routes read it for
+ *  `dayByClient`: its sub-client, else its client (`toClientOf`). */
 function clientMap(db: Db) {
-  return new Map(db.projects.map((p) => [p.id, p.clientId ?? null]));
+  return new Map(
+    db.projects.map((p) => [p.id, p.subClientId ?? p.clientId ?? null]),
+  );
+}
+
+/** The project's sub-client, when it sits under one. */
+function subClientOf(db: Db, projectId: string | null) {
+  const p = db.projects.find((x) => x.id === projectId);
+  return db.clients
+    .find((c) => c.id === p?.clientId)
+    ?.subClients?.find((s) => s.id === p?.subClientId);
 }
 
 function clientOf(db: Db, projectId: string | null) {
@@ -103,6 +114,7 @@ function rateOf(db: Db, e: TimeEntry) {
   return resolveRate({
     entryRateOverride: e.rateOverride,
     projectRate: p?.hourlyRate,
+    subClientRate: subClientOf(db, e.projectId)?.hourlyRate,
     clientRate: c?.hourlyRate,
     userDefaultRate: db.settings.defaultHourlyRate,
   });
@@ -197,13 +209,21 @@ function dayRows(db: Db, from: Date, to: Date, tz: string): DayRow[] {
   });
 }
 
-/** `revenue_by_client`. */
+/** `revenue_by_client`: keyed by the sub-client where the work has one. */
 function clientRows(db: Db, from: Date, to: Date): ClientRevenueRow[] {
+  const forOf = clientMap(db);
   return [
-    ...groupBy(earnedIn(db, from, to), (e) => clientOf(db, e.projectId) ?? ''),
+    ...groupBy(
+      earnedIn(db, from, to),
+      (e) => forOf.get(e.projectId ?? '') ?? '',
+    ),
   ].map(([clientId, entries]) => ({
     client_id: clientId || null,
-    client_name: db.clients.find((c) => c.id === clientId)?.name ?? null,
+    client_name:
+      (
+        subClientOf(db, entries[0]?.projectId ?? null) ??
+        db.clients.find((c) => c.id === clientId)
+      )?.name ?? null,
     seconds: earned(db, entries).seconds,
     invoiced:
       earned(
@@ -407,6 +427,8 @@ export function stats(db: Db, tz: string) {
                 taskName: e.taskName,
                 rateOverride: e.rateOverride,
                 projectRate: p?.hourlyRate,
+                subClientName: subClientOf(db, e.projectId)?.name ?? null,
+                subClientRate: subClientOf(db, e.projectId)?.hourlyRate,
               };
             }),
           invoices: db.invoices.filter((i) => i.status !== 'void'),
@@ -641,12 +663,18 @@ export function invoicePreview(db: Db, body: PreviewRequest, tz: string) {
     // `loadBillableEntries` reads them oldest first, which orders a line's entries.
     .sort((a, b) => at(a.startedAt) - at(b.startedAt));
   const groupingMode = body.groupingMode ?? 'entry';
+  // With each entry's sub-client, as `loadBillableEntries` reads it.
   const rated = billable(
     entries,
     db.projects,
     db.clients,
     db.settings.defaultHourlyRate,
-  );
+  ).map((e) => ({
+    ...e,
+    subClientName: subClientOf(db, e.projectId)?.name ?? null,
+    subClientRate: subClientOf(db, e.projectId)?.hourlyRate ?? null,
+    clientName: client.name,
+  }));
   const toBill = entries.filter((e) => e.isBillable);
   const overlapping = new Set(
     buildOverlaps(overlapSpans(db, toBill)).flatMap((o) => [

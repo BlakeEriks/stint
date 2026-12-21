@@ -174,8 +174,7 @@ async function loadStatsRows(
 
     /* `p_now` on every rollup: a running entry is measured at the same
        instant the windows are cut at. */
-    /* The month's money one day at a time. `month_revenue` answers the month
-       as a single number, which cannot be summed into a cumulative line. */
+    // The month's money one day at a time, to sum into a cumulative line.
     db.rpc('revenue_by_day', {
       p_user_id: userId,
       p_from: w.monthStart.toISOString(),
@@ -340,8 +339,9 @@ function buildAttention(
   const { currency } = settings;
   const clientNames = clientNamesFrom(rows.unbilled);
   const projectOf = new Map(rows.projects.map((p) => [p.id, p]));
+  const subClientOf = new Map(rows.subClients.map((s) => [s.id, s]));
   const uninvoiced = rows.uninvoiced.map((r) =>
-    toUninvoicedEntry(r, projectOf),
+    toUninvoicedEntry(r, projectOf, subClientOf),
   );
   const issued = rows.issuedPeriods.map(toIssuedPeriod);
 

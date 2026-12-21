@@ -151,13 +151,19 @@ const ENTRIES = {
  */
 const CLIENTS = {
   clients: [
-    { id: 'c1', name: 'Northwind Trading', color: '#4F9DF7' },
-    { id: 'c2', name: 'Acme Supply', color: '#E0714B' },
+    {
+      id: 'c1',
+      name: 'Northwind Trading',
+      color: '#4F9DF7',
+      subClients: [],
+    },
+    { id: 'c2', name: 'Acme Supply', color: '#E0714B', subClients: [] },
     {
       id: 'c3',
       name: 'Old Engagement',
       color: '#B07CD6',
       archivedAt: '2026-01-01T00:00:00.000Z',
+      subClients: [],
     },
   ],
 };
