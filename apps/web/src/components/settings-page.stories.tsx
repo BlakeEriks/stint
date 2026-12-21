@@ -245,6 +245,27 @@ export const BillingZone: Story = {
   },
 };
 
+/** Which days Home's projection counts: Weekdays until picked, and a pick
+    saves on its own. */
+export const ProjectionDays: Story = {
+  ...desktop,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const field = await page.findByRole('combobox', {
+      name: /Days that count/,
+    });
+    await expect(field).toHaveTextContent('Weekdays');
+    await userEvent.click(field);
+    await userEvent.click(
+      await page.findByRole('option', { name: /Every day/ }),
+    );
+    await expect(
+      await page.findByLabelText('Saved', {}, { timeout: 3000 }),
+    ).toBeVisible();
+    await expect(getDb().settings.projectionDays).toBe('every_day');
+  },
+};
+
 /** Reminder emails are on for every account; unchecking the box saves on
     its own, and the daily job then sends none. */
 export const ReminderEmails: Story = {
