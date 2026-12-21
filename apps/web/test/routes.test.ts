@@ -517,26 +517,97 @@ async function seedBilledElsewhere(status = 'sent') {
   return { clientId };
 }
 
-test('an entry is marked or cleared billed elsewhere by its PATCH', async () => {
-  const { PATCH } = await import('../src/app/api/v1/entries/[id]/route.ts');
-  await seedBilledElsewhere();
-
-  const marked = await json(
-    await PATCH(
-      req(`/entries/${BE(1)}`, { invoicedElsewhere: true }, 'PATCH'),
-      ctx(BE(1)),
-    ),
+/* Each preview's counts are what the next PUT changes; a PUT answers the
+   date read back from the marks. */
+test('a client’s entries are marked billed elsewhere through a day in the billing zone, and unmarked after it', async () => {
+  const { GET, PUT } = await import(
+    '../src/app/api/v1/clients/[id]/billed-elsewhere/route.ts'
   );
-  assert.equal(marked.status, 200);
-  assert.equal(marked.body.invoicedElsewhere, true);
-
-  const cleared = await json(
-    await PATCH(
-      req(`/entries/${BE(1)}`, { invoicedElsewhere: false }, 'PATCH'),
-      ctx(BE(1)),
-    ),
+  const { clientId } = await seedBilledElsewhere();
+  const [ANOTHER, ANOTHER_PROJECT] = [
+    'cc000000-0000-4000-8000-0000000be002',
+    'bb000000-0000-4000-8000-0000000be002',
+  ];
+  await pool.query(
+    `insert into clients (id,user_id,name) values ($1,$2,'Another')`,
+    [ANOTHER, USER],
   );
-  assert.equal(cleared.body.invoicedElsewhere, false);
+  await pool.query(
+    `insert into projects (id,user_id,client_id,name) values ($1,$2,$3,'Theirs')`,
+    [ANOTHER_PROJECT, USER, ANOTHER],
+  );
+  // 10 PM on Sep 1 in New York, the 2nd in UTC; and another client's work.
+  await pool.query(
+    `insert into time_entries (id,user_id,project_id,task_name,started_at,ended_at)
+     select $1::uuid,$2::uuid,project_id,'Late','2026-09-02T02:00:00Z'::timestamptz,'2026-09-02T02:30:00Z'::timestamptz
+       from time_entries where id = $3
+     union all
+     select $4,$2,$5,'Another''s','2026-09-01T14:00:00Z','2026-09-01T15:00:00Z'`,
+    [BE(6), USER, BE(1), BE(7), ANOTHER_PROJECT],
+  );
+  // The account's zone, not the device's (`tz`), decides the day.
+  await pool.query(
+    `update user_settings set billing_time_zone='America/New_York' where user_id=$1`,
+    [USER],
+  );
+  const url = `/clients/${clientId}/billed-elsewhere?tz=UTC`;
+  const preview = async (through?: string) =>
+    (
+      await json(
+        await GET(
+          req(through ? `${url}&through=${through}` : url),
+          ctx(clientId),
+        ),
+      )
+    ).body;
+  const put = async (through: string | null) =>
+    json(await PUT(putReq(url, { through }), ctx(clientId)));
+  const marked = async () =>
+    (
+      await pool.query(
+        'select id from time_entries where invoiced_elsewhere order by id',
+      )
+    ).rows.map((r) => r.id);
+  const none = { entries: 0, seconds: 0 };
+
+  try {
+    assert.deepEqual(await preview('2026-09-01'), {
+      through: null,
+      marks: { entries: 2, seconds: 5400 },
+      unmarks: none,
+    });
+    assert.deepEqual(await marked(), [], 'a preview writes nothing');
+
+    const first = await put('2026-09-01');
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.body, {
+      through: '2026-09-01',
+      marks: none,
+      unmarks: none,
+    });
+    assert.deepEqual(await marked(), [BE(1), BE(6)]);
+
+    // The running entry, the invoiced one and another client's stay as
+    // they are; the date reads back as the last day marked.
+    assert.equal((await put('2026-09-30')).body.through, '2026-09-02');
+    assert.deepEqual(await marked(), [BE(1), BE(2), BE(6)]);
+
+    assert.deepEqual(await preview('2026-09-01'), {
+      through: '2026-09-02',
+      marks: none,
+      unmarks: { entries: 1, seconds: 7200 },
+    });
+    await put('2026-09-01');
+    assert.deepEqual(await marked(), [BE(1), BE(6)]);
+
+    assert.equal((await put(null)).body.through, null);
+    assert.deepEqual(await marked(), []);
+  } finally {
+    await pool.query(
+      'update user_settings set billing_time_zone=null where user_id=$1',
+      [USER],
+    );
+  }
 });
 
 /* Both orders of a mark racing an invoice: the routes filter out an entry
@@ -577,6 +648,7 @@ test('a request the route cannot honor is refused with its status and code, and 
   const calendar = await route('calendar');
   const taskNames = await route('entries/task-names');
   const renameTask = await route('entries/task-names/rename');
+  const billedElsewhere = await route('clients/[id]/billed-elsewhere');
   const patchEntry = (id: string, body: unknown) =>
     entry.PATCH(req(`/entries/${id}`, body, 'PATCH'), ctx(id));
   const DONE = '018f0000-0000-7000-8000-000000000004';
@@ -652,18 +724,32 @@ test('a request the route cannot honor is refused with its status and code, and 
       code: 'ENTRY_NOT_FOUND',
     },
     {
-      name: 'marking a running timer billed elsewhere',
-      setup: () => seedBilledElsewhere(),
-      act: () => patchEntry(BE(3), { invoicedElsewhere: true }),
-      status: 409,
-      code: 'TIMER_ALREADY_RUNNING',
+      name: 'marking another user’s client billed elsewhere',
+      setup: () =>
+        pool.query(
+          `insert into clients (id,user_id,name) values ($1,$2,'Theirs')`,
+          [THEIRS, OTHER],
+        ),
+      act: () =>
+        billedElsewhere.PUT(
+          putReq('/clients/x/billed-elsewhere?tz=UTC', {
+            through: '2026-09-01',
+          }),
+          ctx(THEIRS),
+        ),
+      status: 404,
+      code: 'ENTRY_NOT_FOUND',
     },
     {
-      name: 'marking an entry on a sent invoice billed elsewhere',
+      name: 'marking billed elsewhere through a date that isn’t one',
       setup: () => seedBilledElsewhere(),
-      act: () => patchEntry(BE(4), { invoicedElsewhere: true }),
-      status: 409,
-      code: 'ENTRY_ALREADY_INVOICED',
+      act: async () =>
+        billedElsewhere.PUT(
+          putReq('/clients/x/billed-elsewhere?tz=UTC', { through: 'Sep 1' }),
+          ctx((await pool.query('select id from clients')).rows[0].id),
+        ),
+      status: 422,
+      code: 'VALIDATION_FAILED',
     },
     {
       name: 'a client patch naming no known field, not a silent no-op',
@@ -892,12 +978,13 @@ test('clients and projects create, list and archive', async () => {
  * The `[id]` handlers for clients and projects. `req` above forces POST
  * whenever a body is present, so a PATCH is built directly.
  */
-const patchReq = (url: string, body: unknown) =>
+const patchReq = (url: string, body: unknown, method = 'PATCH') =>
   new Request(`http://t${url}`, {
-    method: 'PATCH',
+    method,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
+const putReq = (url: string, body: unknown) => patchReq(url, body, 'PUT');
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) }) as never;
 

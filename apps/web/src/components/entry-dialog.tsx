@@ -48,7 +48,6 @@ interface Draft {
   billable: boolean;
   /** Set once the user changes Billable, after which a project leaves it be. */
   billableTouched: boolean;
-  invoicedElsewhere: boolean;
 }
 
 /** An entry to edit, or the times a new one opens on: never neither, so
@@ -174,14 +173,7 @@ export function EntryDialog({
     mutationFn: async () =>
       api.updateEntry(
         existing!.id,
-        locked
-          ? { taskName: draft.taskName.trim() }
-          : {
-              ...body(),
-              ...(draft.invoicedElsewhere !== existing!.invoicedElsewhere && {
-                invoicedElsewhere: draft.invoicedElsewhere,
-              }),
-            },
+        locked ? { taskName: draft.taskName.trim() } : body(),
       ),
     onError: failWith('Couldn’t save this entry.'),
   });
@@ -323,18 +315,6 @@ export function EntryDialog({
             Billable
           </label>
 
-          {existing && !locked ? (
-            <label className="flex items-center gap-2.5 type-control text-primary">
-              <input
-                type="checkbox"
-                checked={draft.invoicedElsewhere}
-                onChange={(e) => set('invoicedElsewhere', e.target.checked)}
-                className="size-4 accent-[var(--text-muted)]"
-              />
-              Billed elsewhere
-            </label>
-          ) : null}
-
           {error ? (
             <p role="alert" className="type-support text-danger">
               {error}
@@ -369,7 +349,6 @@ function opening({ existing, seed }: Opens, tz: string): Draft {
     end: localTimeKey(endedAt, tz),
     billable: existing?.isBillable ?? true,
     billableTouched: false,
-    invoicedElsewhere: existing?.invoicedElsewhere ?? false,
   };
 }
 

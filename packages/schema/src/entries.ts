@@ -51,8 +51,6 @@ export const UpdateTimeEntry = z.object({
   rateOverride: money.nullable().optional(),
   /** How the inbox's "It's correct" answers the strange-duration row. */
   durationOk: z.boolean().optional(),
-  /** `true` is refused on an entry on an invoice. */
-  invoicedElsewhere: z.boolean().optional(),
 });
 
 export const ListEntriesQuery = z.object({

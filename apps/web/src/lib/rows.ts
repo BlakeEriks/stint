@@ -488,7 +488,6 @@ export const ENTRY_FIELDS = {
   isBillable: 'is_billable',
   rateOverride: 'rate_override',
   durationOk: 'duration_ok',
-  invoicedElsewhere: 'invoiced_elsewhere',
 } as const;
 
 export const CLIENT_FIELDS = {
