@@ -159,7 +159,7 @@ function covers(i: DueInputs['invoices'][number], period: Period) {
 }
 
 /** The grouping New invoice carries from the client's most recent non-void
- *  invoice (`carriedFrom` in invoice-new.tsx), summary when it has none. */
+ *  invoice (`carriedFrom` in invoice-draft.ts), summary when it has none. */
 function lastGrouping(
   invoices: DueInputs['invoices'],
   clientId: string,
