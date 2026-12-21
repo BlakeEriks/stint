@@ -1,14 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { account, getDb } from '@/mocks/db';
-import {
-  desktop,
-  expectOpen,
-  failing,
-  phone,
-  screen,
-  stalled,
-} from '@/mocks/screen';
+import { expectOpen } from '@/mocks/expect';
+import { failing, stalled } from '@/mocks/override';
+import { screen } from '@/mocks/screen';
+import { desktop, phone } from '@/mocks/viewports';
 import { Home } from './home';
 
 /** A first sign-in: Home with the welcome dialog over it. */

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { ApiError } from '@/lib/client/api';
 import { useOptimisticMutation } from '@stint/client';
-import { desktop, phone } from '@/mocks/screen';
+import { desktop, phone } from '@/mocks/viewports';
 
 /**
  * A press the server refused. `Providers` renders the notice for every

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { desktop, phone, stalled } from '@/mocks/screen';
+import { stalled } from '@/mocks/override';
+import { desktop, phone } from '@/mocks/viewports';
 import { ConsentForm } from './consent-form';
 
 /** Approving an app such as Claude Code: no frame, as sign-in has none. */

@@ -48,7 +48,7 @@ the domain until required checks pass, so the migration runs while the
   behind a Docker pull.
 - **`stories`** — every Storybook story in Chromium, the web's and the phone's: it renders, runs its
   `play`, and passes its a11y check. A story that skips a rule passes it to
-  `skipping()` in `apps/web/src/mocks/screen.tsx`, with the reason beside it.
+  `skipping()` in `apps/web/src/mocks/a11y.ts`, with the reason beside it.
 
 Two more workflows. `docs.yml` runs Vale on the doc lines a PR adds, which
 only reports, and `/doc-drift` on the owner's PRs, whose `drift` check fails
